@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const C=require('./public/drive-core.js');
+const C=require('./docs/drive-core.js');
 const docs=[{collection:'clients',id:'demo',data:{id:'demo',labelId:null,items:[{id:'one',producer:'veri'}]}}];
 const m=C.toMap(docs);
 const f=(revision,parent)=>({appProperties:{revision,parent}});

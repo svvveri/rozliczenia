@@ -11,11 +11,11 @@
 - Integracja Google Calendar **nie jest podłączona**, identyfikatory i relacje wydarzeń są zachowane w danych. NIP pozostaje funkcją dotychczasowego frontendu, jeszcze niezweryfikowaną bezpośrednio w przeglądarce.
 
 ## Konfiguracja — jednorazowa
-1. W osobnym prywatnym repozytorium (propozycja: `svvveri/rozliczenia`) umieść wyłącznie zawartość tej paczki. **Nigdy nie commituj backupu, importu, tokenów ani danych klientów.**
-2. Skonfiguruj statyczny hosting HTTPS, np. Cloudflare Pages, katalog wyjściowy `public`, bez komendy build. Zapisz przydzielony adres HTTPS. Nie używaj adresu Notatnika ani jego projektu OAuth.
+1. W osobnym repozytorium `svvveri/rozliczenia` umieszczaj wyłącznie kod. Repozytorium jest publiczne ze względu na GitHub Pages Free. **Nigdy nie commituj backupu, importu, tokenów ani danych klientów.**
+2. W Settings → Pages wybierz Deploy from a branch, branch `main`, katalog `/docs`, Save. Wymuś HTTPS. Adres aplikacji: `https://svvveri.github.io/rozliczenia/` (po udanym wdrożeniu). Używaj osobnego projektu OAuth, nie klienta Notatnika.
 3. Na https://console.cloud.google.com utwórz nowy projekt Rozliczenia, włącz Google Drive API.
 4. Skonfiguruj ekran zgody OAuth zewnętrzny / testowanie; jako jedynego użytkownika testowego dodaj własny adres Google. Zakres `https://www.googleapis.com/auth/drive.file`.
-5. Utwórz klienta OAuth typu aplikacja internetowa. Dodaj dokładny origin hostingu HTTPS w autoryzowanych źródłach JavaScript. W `public/config.js` wstaw publiczny Client ID (nie sekret) i wdroż. Nie zmieniaj trybu OAuth na publiczny bez przeglądu.
+5. Utwórz klienta OAuth typu aplikacja internetowa. Dodaj dokładny origin `https://svvveri.github.io` (bez ścieżki /rozliczenia/) w autoryzowanych źródłach JavaScript. W `docs/config.js` wstaw publiczny Client ID (nie sekret) i wdroż. Nie zmieniaj trybu OAuth na publiczny bez przeglądu.
 6. Przygotuj plik migracyjny z **oryginalnego ZIP** (poza repo, na Macu):
    ```bash
    python3 prepare-import.py ~/Downloads/rozliczenia-backup-2026-12-23.zip ~/Downloads/import-rozliczenia.json
