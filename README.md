@@ -1,0 +1,31 @@
+# Rozliczenia — niezależna wersja webowa (Google Drive)
+
+**STATUS: przygotowana wersja migracyjna, NIE opublikowana.** Zachowuje źródło HTML/CSS/JS dotychczasowych Rozliczeń Veri (bez zależności od Claude), nie zawiera danych klientów. Działa docelowo na HTTPS, w Safari na iPhonie i w przeglądarce Maca. Funkcje i wygląd przeniesione ze źródła, ale test fizycznego iPhone'a i rzeczywistego Google OAuth/Drive jeszcze przed nami.
+
+## Co się zmienia
+- Jedyny profil to Veri. Dane nie wychodzą do żadnego modelu AI.
+- Logowanie Google; zakres uprawnień Drive: `drive.file` — pliki utworzone/otwarte przez tę aplikację.
+- Widoczny folder `!Rozliczenia` w Twoim prywatnym My Drive. Każdy potwierdzony zapis tworzy nowy kompletny plik JSON (klienci, wytwórnie, kosz, zgłoszenia i ustawienia), a nie nadpisuje starszego. Wersje są także historią kopii. Niezależny eksport na Maca nadal zalecany. Nie usuwaj ręcznie plików historii, bo aplikacja nie zaakceptuje przerwanej historii.
+- Jednoczesny zapis może stworzyć dwie wersje; obie pozostają na Dysku. Po wykryciu konfliktu aplikacja wstrzymuje zapis, oferuje eksport sesji i wymaga ręcznego uzgodnienia wersji. Nie deklarujemy transakcyjności Google Drive. W praktyce edytuj na jednym urządzeniu na raz i czekaj na potwierdzenie.
+- Do zapisu potrzebny internet. Token OAuth jest tylko w pamięci, po wygaśnięciu trzeba połączyć się ponownie; mechanizm SSO na iPhonie do przetestowania.
+- Integracja Google Calendar **nie jest podłączona**, identyfikatory i relacje wydarzeń są zachowane w danych. NIP pozostaje funkcją dotychczasowego frontendu, jeszcze niezweryfikowaną bezpośrednio w przeglądarce.
+
+## Konfiguracja — jednorazowa
+1. W osobnym prywatnym repozytorium (propozycja: `svvveri/rozliczenia`) umieść wyłącznie zawartość tej paczki. **Nigdy nie commituj backupu, importu, tokenów ani danych klientów.**
+2. Skonfiguruj statyczny hosting HTTPS, np. Cloudflare Pages, katalog wyjściowy `public`, bez komendy build. Zapisz przydzielony adres HTTPS. Nie używaj adresu Notatnika ani jego projektu OAuth.
+3. Na https://console.cloud.google.com utwórz nowy projekt Rozliczenia, włącz Google Drive API.
+4. Skonfiguruj ekran zgody OAuth zewnętrzny / testowanie; jako jedynego użytkownika testowego dodaj własny adres Google. Zakres `https://www.googleapis.com/auth/drive.file`.
+5. Utwórz klienta OAuth typu aplikacja internetowa. Dodaj dokładny origin hostingu HTTPS w autoryzowanych źródłach JavaScript. W `public/config.js` wstaw publiczny Client ID (nie sekret) i wdroż. Nie zmieniaj trybu OAuth na publiczny bez przeglądu.
+6. Przygotuj plik migracyjny z **oryginalnego ZIP** (poza repo, na Macu):
+   ```bash
+   python3 prepare-import.py ~/Downloads/rozliczenia-backup-2026-12-23.zip ~/Downloads/import-rozliczenia.json
+   ```
+   Skrypt nie nadpisuje pliku i sprawdza każdą sumę SHA-256, liczebność oraz powiązania. Zapisuje dane tylko do nowo utworzonego pliku.
+7. W nowej aplikacji połącz z Google, wybierz plik importu JSON. Import nie nadpisze istniejącej bazy. Przed importem danych produkcyjnych sprawdź logowanie i interfejs na odrębnym projekcie testowym z fikcyjnymi danymi.
+8. W Safari na iPhonie wybierz Udostępnij → Dodaj do ekranu początkowego. Na Macu otwórz ten sam link.
+9. Przed przejściem produkcyjnym wykonaj świeży eksport z Claude, bez równoczesnej edycji. Importuj do pustej konfiguracji produkcyjnej, porównaj liczebności i kwoty, sprawdź realny zapis na iPhonie i odczyt na Macu. Nie wyłączaj starej aplikacji przed ukończeniem tego kroku.
+
+## Weryfikacja wykonana
+- Oryginalny backup: wszystkie 42 sumy; 40 dokumentów; 14 klientów / 154 pozycje, 2 wytwórnie, 21 kosza, 1 zgłoszenie, 2 ustawienia. Format importu przeszedł walidację, treści JSON zachowane.
+- Składnia plików JS poprawna; testy logiki wersjonowania, edycji, usuwania, konfliktu i odrzucenia obcego profilu przeszły w Node.
+- Nie wykonano połączenia z produkcyjnym Dyskiem, publikacji, ani testu na fizycznym iPhonie/Macu. Stara baza pozostała nietknięta.
