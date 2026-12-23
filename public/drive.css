@@ -1,0 +1,7 @@
+#drive-status{position:fixed;bottom:0;left:0;right:0;padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));z-index:200;background:#171711;color:#c9b966;text-align:center;font:12px system-ui;pointer-events:none}
+#drive-gate{position:fixed;inset:0;background:#0a0a0a;z-index:10001;display:flex;align-items:center;justify-content:center;padding:24px;color:#f2f1ec;overflow:auto}
+.drive-card{width:min(420px,100%);padding:24px;border:1px solid #333228;border-radius:16px;background:#131311}
+.drive-card h1{font-size:25px;margin:0 0 14px}.drive-card p{line-height:1.55;color:#b9b6ad}
+.drive-card button,.drive-card input{display:block;width:100%;margin-top:16px;background:#e0b400;color:#15130b;border:0;border-radius:9px;padding:12px;font-weight:650;font-size:16px}
+.drive-card input{background:#24231c;color:#f2f1ec}
+body{padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))!important}

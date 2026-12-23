@@ -1,0 +1,6 @@
+*.zip
+import-rozliczenia*.json
+rozliczenia-backup*.json
+*.sqlite*
+.env*
+__pycache__/

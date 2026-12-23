@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const C=require('./public/drive-core.js');
+const docs=[{collection:'clients',id:'demo',data:{id:'demo',labelId:null,items:[{id:'one',producer:'veri'}]}}];
+const m=C.toMap(docs);
+const f=(revision,parent)=>({appProperties:{revision,parent}});
+assert.deepEqual(C.asDocs(m),docs);
+assert.equal(C.head([f('a','root'),f('b','a')]).appProperties.revision,'b');
+assert.throws(()=>C.head([f('a','root'),f('b','a'),f('c','a')]));
+assert.throws(()=>C.head([f('b','a')]));
+assert.equal(C.apply(m,[{kind:'delete',collection:'clients',id:'demo'}]).size,0);
+assert.equal(m.size,1);
+assert.throws(()=>C.apply(m,[{kind:'set',collection:'clients',id:'demo',data:{id:'demo',items:[{id:'one',producer:'other'}]}}]));
+const n=C.apply(m,[{kind:'set',collection:'settings',id:'prefs',data:{showHints:true}}]);assert.equal(n.size,2);
+assert.deepEqual(C.snapshot(C.asDocs(n),'b','a').documents,C.asDocs(n));
+console.log('PASS: logika zapisu, zachowanie starej wersji, konflikty i walidacja.');
