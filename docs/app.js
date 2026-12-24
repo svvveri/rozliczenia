@@ -43,14 +43,14 @@
   }
   function maybePromptProfile() { state.currentProfile = 'veri'; }
   var STUDIO_OPTIONS = [
-    { key: 'zewnetrzna', label: 'Sesja zewnętrzna', calendarId: 'offline-calendar', color: '#7bc96f' },
-    { key: 'scbd', label: 'SCBD Studio', calendarId: 'offline-calendar', color: '#6fa8dc' },
-    { key: 'inspiracja', label: 'Inspiracja/SCBD Studio', calendarId: 'offline-calendar', color: '#8e7cc3' }
+    { key: 'zewnetrzna', label: 'Sesja zewnętrzna', calendarId: null, color: '#7bc96f' },
+    { key: 'scbd', label: 'SCBD Studio', calendarId: null, color: '#6fa8dc' },
+    { key: 'inspiracja', label: 'Inspiracja/SCBD Studio', calendarId: null, color: '#8e7cc3' }
   ];
   // Read-only — shown in the calendar for awareness only. Never offered as a booking target:
   // events here belong to the Inspiracja studio owner and this app must never write to it.
   var READONLY_CALENDARS = [
-    { key: 'inspiracja22', label: 'Inspiracja (właściciel, tylko podgląd)', calendarId: 'offline-calendar', color: '#e07b9c' }
+    { key: 'inspiracja22', label: 'Inspiracja (właściciel, tylko podgląd)', calendarId: null, color: '#e07b9c' }
   ];
   var ALL_DISPLAY_CALENDARS = STUDIO_OPTIONS.concat(READONLY_CALENDARS);
   function studioByKey(key) { return STUDIO_OPTIONS.find(function(s) { return s.key === key; }); }
@@ -206,7 +206,8 @@
       dbNS = null;
     }
     try {
-      mcpNS = null; // Calendar integration requires separate authorization.
+      mcpNS = window.rozliczeniaCalendar || null;
+      ALL_DISPLAY_CALENDARS.forEach(function(s) { s.calendarId = mcpNS && mcpNS.calendars[s.key] ? mcpNS.calendars[s.key].id : null; });
     } catch (e) {
       mcpNS = null;
     }
@@ -624,11 +625,12 @@
   function syncSessionToCalendar(client, item, studioKey, startDateIso, startTime, endDateIso, endTime, note) {
     if (!mcpNS) { showToast('Google Calendar nie jest jeszcze połączony. Zapis rozliczenia jest niezależny.', true); return; }
     var studio = studioByKey(studioKey);
-    if (!studio) return;
+    if (!studio || !studio.calendarId || !item) { showToast('Sesja zapisana, ale wybrane studio nie jest połączone z kalendarzem.', true); return; }
     var producerLabel = profileByKey(itemProducer(item || {})).label;
     var summary = producerLabel + ' + ' + client.name + (note ? ' (' + note + ')' : '');
     mcpNS.callTool('Google Calendar', 'create_event', {
       calendarId: studio.calendarId,
+      itemId: item.id,
       summary: summary,
       startTime: startDateIso + 'T' + startTime + ':00',
       endTime: endDateIso + 'T' + endTime + ':00',
@@ -645,7 +647,7 @@
     }).catch(function(err) {
       var code = err && err.code;
       var msg = 'Sesja zapisana, ale NIE dodano do kalendarza';
-      if (code === 'needs_reauth') msg += ' — połącz ponownie Google Calendar (Ustawienia → Konektory).';
+      if (code === 'needs_reauth') msg += ' — połącz ponownie Google Calendar (Ustawienia → Google Calendar).';
       else if (code === 'server_not_connected' || code === 'selection_required') msg += ' — dodaj/wybierz Google Calendar w Ustawieniach → Konektory.';
       else if (code === 'consent_required' || code === 'not_in_manifest') msg += ' — zezwól tej stronie na dostęp do Google Calendar.';
       else if (code === 'tool_error') msg += ': ' + (err.message || 'narzędzie zgłosiło błąd.');
@@ -731,7 +733,7 @@
     return (last >= 2 && last <= 4 && (tens < 10 || tens >= 20)) ? 'wydarzenia' : 'wydarzeń';
   }
   function studioKeyForItem(item) {
-    var s = STUDIO_OPTIONS.find(function(o) { return o.calendarId === item.googleCalendarId; });
+    var s = item.googleCalendarId && STUDIO_OPTIONS.find(function(o) { return o.calendarId === item.googleCalendarId; });
     return s ? s.key : '';
   }
   function itemCalendarTimes(item) {
@@ -760,7 +762,7 @@
     }
     Promise.all(withEvents.map(function(i) {
       if (!STUDIO_OPTIONS.some(function(o) { return o.calendarId === i.googleCalendarId; })) return Promise.resolve(false);
-      return mcpNS.callTool('Google Calendar', 'delete_event', { calendarId: i.googleCalendarId, eventId: i.googleEventId })
+      return mcpNS.callTool('Google Calendar', 'delete_event', { calendarId: i.googleCalendarId, eventId: i.googleEventId, itemId: i.id })
         .then(function() { return true; }, function() { return false; });
     })).then(function(results) {
       var ok = 0;
@@ -784,31 +786,25 @@
     var t = itemCalendarTimes(item);
     syncSessionToCalendar(client, item, studio.key, t.startDate, t.startTime, t.endDate, t.endTime, item.sessionNote || '');
   }
-  // Google Calendar cannot move an event between calendars, so a studio change creates the
-  // event in the new calendar first and deletes the old one only after that succeeded.
+  // Move the existing event using Google Calendar's native events.move method.
   function moveEventToStudio(client, item, newStudioKey, t, note) {
-    var oldEventId = item.googleEventId, oldCalendarId = item.googleCalendarId;
     var studio = studioByKey(newStudioKey);
-    mcpNS.callTool('Google Calendar', 'create_event', {
-      calendarId: studio.calendarId,
-      summary: calendarSummary(client, item, note),
-      startTime: t.startDate + 'T' + t.startTime + ':00',
-      endTime: t.endDate + 'T' + t.endTime + ':00',
-      timeZone: 'Europe/Warsaw',
-      description: calendarDescription(note)
+    if (!studio || !studio.calendarId) { showToast('Wybrane studio nie jest połączone. Wydarzenie pozostało bez zmian.', true); return; }
+    mcpNS.callTool('Google Calendar', 'move_event', {
+      calendarId: item.googleCalendarId, eventId: item.googleEventId, itemId: item.id, destination: studio.calendarId
     }).then(function(res) {
       var newId = res && res.payload && res.payload.id;
-      if (!newId) throw new Error('brak id nowego wydarzenia');
+      if (!newId) throw new Error('brak id przeniesionego wydarzenia');
       item.googleEventId = newId;
       item.googleCalendarId = studio.calendarId;
       saveClient(client);
-      return mcpNS.callTool('Google Calendar', 'delete_event', { calendarId: oldCalendarId, eventId: oldEventId }).then(function() {
-        showToast('Przeniesiono wydarzenie do: ' + studio.label);
-      }, function() {
-        showToast('Dodano do „' + studio.label + '", ale NIE udało się usunąć starego wydarzenia z poprzedniego kalendarza — usuń je ręcznie.', true);
-      });
+      return mcpNS.callTool('Google Calendar', 'update_event', {
+        calendarId: studio.calendarId, eventId: newId, itemId: item.id,
+        summary: calendarSummary(client, item, note), description: calendarDescription(note),
+        startTime: t.startDate + 'T' + t.startTime + ':00', endTime: t.endDate + 'T' + t.endTime + ':00', timeZone: 'Europe/Warsaw'
+      }).then(function(){ showToast('Przeniesiono wydarzenie do: ' + studio.label); },function(err){showToast('Przeniesiono wydarzenie, ale sprawdź jego godziny w Google Calendar: '+err.message,true);});
     }).catch(function(err) {
-      showToast('Zapisano w appce, ale NIE udało się przenieść wydarzenia do innego kalendarza' + (err && err.message ? ': ' + err.message : '.'), true);
+      showToast('Zapisano w appce, ale nie potwierdzono przeniesienia wydarzenia. Sprawdź Google Calendar: ' + err.message, true);
     });
   }
 
@@ -963,6 +959,7 @@
       if (newStudioKey && newStudioKey !== origStudio) { moveEventToStudio(client, item, newStudioKey, t, note); return; }
       var payload = {
         eventId: item.googleEventId,
+        itemId: item.id,
         calendarId: item.googleCalendarId,
         startTime: t.startDate + 'T' + t.startTime + ':00',
         endTime: t.endDate + 'T' + t.endTime + ':00',
@@ -1090,6 +1087,8 @@
         wireTimeGridTaps();
         updateAddButtonState();
         renderAgendaForSelection();
+        var dayAnchor=dayViewIso || todayIso;
+        fetchMonthEvents(Number(dayAnchor.slice(0,4)),Number(dayAnchor.slice(5,7))-1);
         return;
       }
       document.getElementById('calTitle').textContent = MONTH_NAMES[viewMonth] + ' ' + viewYear;
@@ -1196,26 +1195,32 @@
         return !!document.querySelector('.tg-col[data-iso="' + todayIso + '"]');
       }
     }
-    var eventCache = {};
+    var eventCache = {}, eventLoadOk = {};
     function fetchMonthEvents(year, month) {
-      if (!mcpNS) return;
+      if (!mcpNS) { renderAgendaForSelection(); return; }
       var monthKey = year + '-' + String(month + 1).padStart(2, '0');
       if (eventCache[monthKey]) { renderDots(eventCache[monthKey]); renderAgendaForSelection(); return; }
       var nextMonth = month === 11 ? 0 : month + 1, nextYear = month === 11 ? year + 1 : year;
       var startTime = year + '-' + String(month + 1).padStart(2, '0') + '-01T00:00:00';
       var endTime = nextYear + '-' + String(nextMonth + 1).padStart(2, '0') + '-01T00:00:00';
-      var calls = ALL_DISPLAY_CALENDARS.map(function(s) {
+      var available = ALL_DISPLAY_CALENDARS.filter(function(s) { return !!s.calendarId; });
+      var failed = false;
+      var calls = available.map(function(s) {
         return mcpNS.callTool('Google Calendar', 'list_events', {
           calendarId: s.calendarId, startTime: startTime, endTime: endTime, timeZone: 'Europe/Warsaw', pageSize: 250
         }).then(function(res) {
           var events = (res.payload && res.payload.events) || [];
           return events.map(function(ev) { ev._studio = s; return ev; });
-        }).catch(function() { return []; });
+        }).catch(function() { failed = true; return []; });
       });
       Promise.all(calls).then(function(results) {
         var merged = [].concat.apply([], results);
         eventCache[monthKey] = merged;
-        if (!closed && viewYear === year && viewMonth === month) { renderDots(merged); renderAgendaForSelection(); }
+        eventLoadOk[monthKey] = !failed && available.length === ALL_DISPLAY_CALENDARS.length;
+        if (!closed) {
+          if (calView !== 'month') buildGrid();
+          else if (viewYear === year && viewMonth === month) { renderDots(merged); renderAgendaForSelection(); }
+        }
       });
     }
     function allCachedEvents() {
@@ -1247,6 +1252,7 @@
       var agendaEl = document.getElementById('calAgenda');
       if (!agendaEl) return;
       var selectedDates = currentSelection();
+      if (!mcpNS) { agendaEl.innerHTML = '<div class="cal-agenda-empty">Google Calendar niepołączony. Dostępność terminów nie jest potwierdzona.</div>'; return; }
       if (selectedDates.length === 0) { agendaEl.innerHTML = '<div class="cal-agenda-empty">Wybierz dzień (albo kilka), żeby zobaczyć co już tam jest.</div>'; return; }
       var byDate = {};
       allCachedEvents().forEach(function(ev) {
@@ -1255,7 +1261,7 @@
         if (selectedDates.indexOf(dateIso) === -1) return;
         (byDate[dateIso] = byDate[dateIso] || []).push(ev);
       });
-      agendaEl.innerHTML = selectedDates.map(function(d) {
+      agendaEl.innerHTML = (selectedDates.some(function(d){return !eventLoadOk[d.slice(0,7)];}) ? '<div class="cal-agenda-empty">Dostępność może być niepełna — nie wszystkie kalendarze zostały odczytane.</div>' : '') + selectedDates.map(function(d) {
         var items = (byDate[d] || []).slice().sort(function(a, b) {
           return (a.start.dateTime || a.start.date || '').localeCompare(b.start.dateTime || b.start.date || '');
         });
@@ -1264,7 +1270,7 @@
               var timeLabel = ev.start.dateTime ? (ev.start.dateTime.slice(11, 16) + '–' + (ev.end && ev.end.dateTime ? ev.end.dateTime.slice(11, 16) : '?')) : 'cały dzień';
               return '<div class="cal-agenda-row"><span class="cal-dot" style="background:' + ev._studio.color + '"></span><span class="cal-agenda-time">' + timeLabel + '</span><span class="cal-agenda-title">' + escapeHtml(ev.summary || '(bez tytułu)') + '</span></div>';
             }).join('')
-          : '<div class="cal-agenda-row"><span class="cal-agenda-title" style="color:#6a9c5a;">Wolne — nic tu nie ma.</span></div>';
+          : '<div class="cal-agenda-row"><span class="cal-agenda-title">' + (eventLoadOk[d.slice(0,7)] ? 'Brak wydarzeń w podłączonych kalendarzach.' : 'Nie potwierdzono dostępności — sprawdź Google Calendar.') + '</span></div>';
         return '<div class="cal-agenda-day"><div class="cal-agenda-date">' + formatIsoDateDisplay(d) + '</div>' + rows + '</div>';
       }).join('');
     }
@@ -1689,7 +1695,10 @@
     html += '<div class="toast" id="toast"></div>';
     html += '<h1 style="margin-bottom:6px;">Ustawienia</h1>';
 
-    html += '<div class="section-title" style="margin-top:0;">Podpowiedzi</div>';
+    html += '<div class="section-title" style="margin-top:0;">Google Calendar</div>';
+    html += '<div class="hint-toggle-row"><div><div class="hint-toggle-label">' + (mcpNS ? 'Połączony' : 'Niepołączony') + '</div><div class="hint-toggle-desc">' + (mcpNS ? ALL_DISPLAY_CALENDARS.filter(function(s){return !!s.calendarId;}).map(function(s){return escapeHtml(s.label);}).join(' · ') || 'Brak rozpoznanych kalendarzy' : escapeHtml(window.driveRozliczenia.calendarError())) + '</div></div></div>';
+    html += '<button class="secondary-btn" id="calendarReconnectBtn">Połącz ponownie z Google</button>';
+    html += '<div class="section-title">Podpowiedzi</div>';
     html += '<div class="hint-toggle-row"><div><div class="hint-toggle-label">Wyjaśnienia w appce</div><div class="hint-toggle-desc">Gdy włączone, przy różnych opcjach appka dopisuje krótkie wyjaśnienie, co dana rzecz robi.</div></div><button type="button" class="switch' + (state.showHints ? ' on' : '') + '" id="hintToggleBtn"></button></div>';
 
     html += '<div class="section-title">Moja stawka</div>';
@@ -1721,6 +1730,7 @@
     document.getElementById('openTrashBtn').onclick = function() { state.view = 'trash'; render(); };
     document.getElementById('openFeedbackBtn').onclick = function() { state.view = 'feedback'; render(); };
     document.getElementById('openBackupBtn2').onclick = function() { state.view = 'backup'; render(); };
+    document.getElementById('calendarReconnectBtn').onclick = function() { if (confirm('Połącz ponownie Google. Upewnij się, że zapis na Dysku został zakończony.')) location.reload(); };
     document.getElementById('hintToggleBtn').onclick = function() {
       state.showHints = !state.showHints;
       saveHintsPref();
@@ -2045,7 +2055,7 @@
         if (isOpen) {
           var selectMode = state.currentProfile === 'scbd' ? false : !!state.catSelectMode[catKey];
           html += '<div class="cat-filter-bar">';
-          html += hint('Wpisz fragment nazwy lub datę (np. „09.09"), żeby przefiltrować, albo użyj chipsów poniżej. „W zawieszeniu" pokazuje pozycje oznaczone „Zawieś" — zrobione, ale nierozliczalne jeszcze (np. bit czeka aż klient wyda utwór). „Zaznacz wiele" pozwala odhaczyć kilka pozycji naraz — przytrzymaj kółko i przeciągnij palcem po kolejnych. „Edytuj" pozwala poprawić wszystko: w sesji datę, godziny, studio, notatkę i cenę (appka zmieni też wydarzenie w kalendarzu), w pozostałych pozycjach nazwę i cenę. Usunięcie sesji usuwa też jej wydarzenie z kalendarza.', 'margin:0;');
+          html += hint('Wpisz fragment nazwy lub datę (np. „09.09"), żeby przefiltrować, albo użyj chipsów poniżej. „W zawieszeniu" pokazuje pozycje oznaczone „Zawieś" — zrobione, ale nierozliczalne jeszcze (np. bit czeka aż klient wyda utwór). „Zaznacz wiele" pozwala odhaczyć kilka pozycji naraz — przytrzymaj kółko i przeciągnij palcem po kolejnych. „Edytuj" pozwala poprawić wszystko: w sesji datę, godziny, studio, notatkę i cenę (appka spróbuje zmienić też powiązane wydarzenie w kalendarzu), w pozostałych pozycjach nazwę i cenę. Usunięcie sesji usuwa też jej wydarzenie z kalendarza.', 'margin:0;');
           html += '<input type="text" class="cat-search" data-filter-cat="' + catKey + '" placeholder="🔍 Szukaj po nazwie lub dacie…">';
           html += '<div class="filter-chips" data-chips-cat="' + catKey + '">';
           html += '<button class="filter-chip active" data-status="all">Wszystkie</button>';

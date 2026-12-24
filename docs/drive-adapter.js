@@ -3,6 +3,8 @@
   const C=window.RozliczeniaCore, API='https://www.googleapis.com/drive/v3', UP='https://www.googleapis.com/upload/drive/v3';
   const status=document.getElementById('drive-status');
   const scope='https://www.googleapis.com/auth/drive.file';
+  const calendarScopes=window.RozliczeniaCalendar.scopes;
+  let granted=[], calendarError='Nie połączono Google Calendar.';
   let token='', expires=0, client, folder, rev, data, blocked=false, pending=[], scheduled=false, writing=false, candidate=null, ready=false;
   let generation=0;
   const say=s=>{status.textContent=s;};
@@ -88,14 +90,20 @@
     }
     throw Error('Nie można potwierdzić nowej wersji. Sprawdź kopię na Dysku.');
   }
-  function start(m,r){
+  async function start(m,r){
     data=m;rev=r;ready=true;blocked=false;candidate=null;generation++;
+    if(calendarScopes.every(x=>granted.includes(x))){
+      try{
+        window.rozliczeniaCalendar=await window.RozliczeniaCalendar.create({request:calendarRequest,guard:calendarGuard});
+        calendarError=Object.keys(window.rozliczeniaCalendar.calendars).length?'':'Brak rozpoznanych kalendarzy studia.';
+      }catch(e){window.rozliczeniaCalendar=null;calendarError=errText(e);}
+    }
     document.getElementById('drive-gate')?.remove();document.getElementById('app').inert=false;
     say('Dysk Google · zapis potwierdzony');window.dispatchEvent(new Event('rozliczenia-ready'));
   }
   async function bootstrap(){
     folder=await folders();
-    if(folder){const h=await getHead();if(h){start(await readHead(h),h.appProperties.revision);return;}}
+    if(folder){const h=await getHead();if(h){await start(await readHead(h),h.appProperties.revision);return;}}
     const card=panel('Pierwsze uruchomienie','Brak bazy tej aplikacji. Wybierz zweryfikowany plik importu JSON przygotowany z eksportu Claude. Nie tworzymy pustej bazy ani nie nadpisujemy istniejących danych.');
     const input=document.createElement('input');input.type='file';input.accept='.json,application/json';card.append(input);
     input.onchange=async()=>{
@@ -110,17 +118,19 @@
         if(await getHead())throw Error('Baza już istnieje. Nie importuję ponownie.');
         candidate=C.snapshot(C.asDocs(m),newRev(),'root');
         say('Importowanie…');await createSnapshot(candidate);await confirmHead(candidate);
-        start(m,candidate.revision);
+        await start(m,candidate.revision);
       }catch(e){block(errText(e));}
     };
   }
-  function connect(){
+  function connect(withCalendar=true){
     try{
       const id=window.ROZLICZENIA_CONFIG?.clientId;
       if(!id||!id.endsWith('.apps.googleusercontent.com'))throw Error('Brak konfiguracji OAuth. Uzupełnij config.js.');
       if(!window.google?.accounts?.oauth2)throw Error('Google jeszcze się ładuje. Spróbuj ponownie.');
-      client=google.accounts.oauth2.initTokenClient({client_id:id,scope,callback:async r=>{
+      client=google.accounts.oauth2.initTokenClient({client_id:id,scope:withCalendar?[scope,...calendarScopes].join(' '):scope,include_granted_scopes:false,callback:async r=>{
         if(r.error){login(errText(r.error));return;}
+        granted=String(r.scope||'').split(/\s+/);
+        if(!granted.includes(scope)){login('Nie udzielono dostępu do plików Rozliczeń na Dysku.');return;}
         token=r.access_token;expires=Date.now()+Number(r.expires_in||3600)*1000-30000;
         try{say('Wczytywanie danych…');await bootstrap();}catch(e){block(errText(e));}
       },error_callback:e=>login('Nie udało się otworzyć logowania Google. '+(e.type||''))});
@@ -128,7 +138,7 @@
     }catch(e){login(errText(e));}
   }
   function login(message='Połącz aplikację z własnym Dyskiem Google.'){
-    panel('Rozliczenia',message,[{text:'Połącz z Google',run:connect}]);say('Niepołączony');
+    panel('Rozliczenia',message,[{text:'Połącz z Google i Kalendarzem',run:()=>connect(true)},{text:'Tylko Dysk Google',run:()=>connect(false)}]);say('Niepołączony');
   }
   function enqueue(op){
     if(blocked||!ready)return Promise.reject(Error('Zapis niedostępny.'));
@@ -155,6 +165,36 @@
       block(errText(e));
     }finally{writing=false;if(pending.length&&!blocked){scheduled=true;queueMicrotask(flush);}}
   }
+  async function calendarRequest(path,opts={}){
+    if(!token||Date.now()>=expires)throw Error('Sesja Google wygasła. Połącz ponownie.');
+    if(!path.startsWith('/'))throw Error('Nieprawidłowy adres kalendarza.');
+    const res=await fetch('https://www.googleapis.com/calendar/v3'+path,{method:opts.method||'GET',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+token,...(opts.body?{'Content-Type':'application/json'}:{}),...opts.headers},...(opts.body?{body:JSON.stringify(opts.body)}:{})});
+    if(!res.ok)throw Error('Google Calendar: HTTP '+res.status+'.');
+    return res.status===204?{}:res.json();
+  }
+  async function calendarGuard(method,p){
+    // Calendar mutations only AFTER the corresponding Drive version was confirmed.
+    const until=Date.now()+60000;
+    while(writing||pending.length||scheduled){
+      if(blocked||Date.now()>until)throw Error('Zapis rozliczenia nie został potwierdzony.');
+      await new Promise(r=>setTimeout(r,80));
+    }
+    if(!ready||blocked)throw Error('Zapis rozliczenia nie został potwierdzony.');
+    const h=await getHead();
+    if(blocked||writing||pending.length||h?.appProperties.revision!==rev)throw Error('Dane na Dysku zmieniły się; nie modyfikuję kalendarza.');
+    const active=[],trash=[];
+    for(const d of data.values()){
+      if(d.collection==='clients')active.push(...d.data.items);
+      if(d.collection==='trash'&&d.data.type==='item')trash.push(d.data.data);
+    }
+    const own=i=>i.id===p.itemId&&(i.producer==null||i.producer==='veri');
+    const linked=i=>own(i)&&i.googleCalendarId===p.calendarId&&i.googleEventId===p.eventId;
+    if(method==='create_event'){
+      if(!active.some(i=>own(i)&&!i.googleEventId))throw Error('Brak zapisanej sesji bez wydarzenia.');
+    }else if(method==='delete_event'){
+      if(active.some(own)||!trash.some(linked))throw Error('Brak potwierdzonego usunięcia powiązanej sesji do kosza.');
+    }else if(!active.some(linked))throw Error('Brak zapisanego powiązania sesji z wydarzeniem.');
+  }
   function doc(collection,id){
     return {get:async()=>{const d=data.get(C.key(collection,id));return {id,exists:!!d,data:()=>d?C.clone(d.data):undefined};},
       set:d=>enqueue({kind:'set',collection,id,data:C.clone(d)}),delete:()=>enqueue({kind:'delete',collection,id})};
@@ -163,7 +203,7 @@
     collection(c){return {doc:id=>doc(c,id),get:async()=>({docs:[...data.values()].filter(d=>d.collection===c).map(d=>({id:d.id,data:()=>C.clone(d.data)}))})};},
     doc(path){return doc(...path.split('/'));}
   });
-  window.driveRozliczenia={block,download:()=>{if(writing||pending.length){alert('Poczekaj na potwierdzenie zapisu.');return;}if(data)downloadDocs(C.snapshot(C.asDocs(data),rev,'root'));}};
+  window.driveRozliczenia={block,calendarError:()=>calendarError,download:()=>{if(writing||pending.length){alert('Poczekaj na potwierdzenie zapisu.');return;}if(data)downloadDocs(C.snapshot(C.asDocs(data),rev,'root'));}};
   async function checkRemote(){
     if(!ready||blocked||writing||pending.length||document.hidden)return;
     const version=generation;

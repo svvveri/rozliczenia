@@ -1,6 +1,6 @@
 # Rozliczenia — niezależna wersja webowa (Google Drive)
 
-**STATUS: przygotowana wersja migracyjna, NIE opublikowana.** Zachowuje źródło HTML/CSS/JS dotychczasowych Rozliczeń Veri (bez zależności od Claude), nie zawiera danych klientów. Działa docelowo na HTTPS, w Safari na iPhonie i w przeglądarce Maca. Funkcje i wygląd przeniesione ze źródła, ale test fizycznego iPhone'a i rzeczywistego Google OAuth/Drive jeszcze przed nami.
+**STATUS: wersja webowa opublikowana; właściciel potwierdził uruchomienie na iPhonie.** Zachowuje źródło HTML/CSS/JS dotychczasowych Rozliczeń Veri (bez zależności od Claude), nie zawiera danych klientów. Działa docelowo na HTTPS, w Safari na iPhonie i w przeglądarce Maca. Funkcje i wygląd przeniesione ze źródła, ale test fizycznego iPhone'a i rzeczywistego Google OAuth/Drive jeszcze przed nami.
 
 ## Co się zmienia
 - Jedyny profil to Veri. Dane nie wychodzą do żadnego modelu AI.
@@ -8,7 +8,7 @@
 - Widoczny folder `!Rozliczenia` w Twoim prywatnym My Drive. Każdy potwierdzony zapis tworzy nowy kompletny plik JSON (klienci, wytwórnie, kosz, zgłoszenia i ustawienia), a nie nadpisuje starszego. Wersje są także historią kopii. Niezależny eksport na Maca nadal zalecany. Nie usuwaj ręcznie plików historii, bo aplikacja nie zaakceptuje przerwanej historii.
 - Jednoczesny zapis może stworzyć dwie wersje; obie pozostają na Dysku. Po wykryciu konfliktu aplikacja wstrzymuje zapis, oferuje eksport sesji i wymaga ręcznego uzgodnienia wersji. Nie deklarujemy transakcyjności Google Drive. W praktyce edytuj na jednym urządzeniu na raz i czekaj na potwierdzenie.
 - Do zapisu potrzebny internet. Token OAuth jest tylko w pamięci, po wygaśnięciu trzeba połączyć się ponownie; mechanizm SSO na iPhonie do przetestowania.
-- Integracja Google Calendar **nie jest podłączona**, identyfikatory i relacje wydarzeń są zachowane w danych. NIP pozostaje funkcją dotychczasowego frontendu, jeszcze niezweryfikowaną bezpośrednio w przeglądarce.
+- Integracja Google Calendar jest zaimplementowana; wymaga włączenia API, zgody OAuth i testu na rzeczywistym koncie. Identyfikatory i relacje istniejących wydarzeń są zachowane. NIP pozostaje funkcją dotychczasowego frontendu, jeszcze niezweryfikowaną bezpośrednio w przeglądarce.
 
 ## Konfiguracja — jednorazowa
 1. W osobnym repozytorium `svvveri/rozliczenia` umieszczaj wyłącznie kod. Repozytorium jest publiczne ze względu na GitHub Pages Free. **Nigdy nie commituj backupu, importu, tokenów ani danych klientów.**
@@ -28,4 +28,14 @@
 ## Weryfikacja wykonana
 - Oryginalny backup: wszystkie 42 sumy; 40 dokumentów; 14 klientów / 154 pozycje, 2 wytwórnie, 21 kosza, 1 zgłoszenie, 2 ustawienia. Format importu przeszedł walidację, treści JSON zachowane.
 - Składnia plików JS poprawna; testy logiki wersjonowania, edycji, usuwania, konfliktu i odrzucenia obcego profilu przeszły w Node.
-- Nie wykonano połączenia z produkcyjnym Dyskiem, publikacji, ani testu na fizycznym iPhonie/Macu. Stara baza pozostała nietknięta.
+- Właściciel potwierdził publikację, logowanie i import. Stara baza pozostała nietknięta.
+
+## Google Calendar
+- W projekcie OAuth Rozliczenia włącz Google Calendar API. W Google Auth Platform → Data Access dodaj:
+  - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`
+  - `https://www.googleapis.com/auth/calendar.events.owned`
+  - `https://www.googleapis.com/auth/calendar.events.readonly`
+- Pozostaw `drive.file` i tryb Testing. Odśwież aplikację i wybierz połączenie z Google i Kalendarzem. Można nadal wybrać tylko Dysk.
+- Rozpoznawanie kalendarzy po nazwie i roli; trzy kalendarze studia z prawem właściciela, kalendarz Inspiracji udostępniony do odczytu. Brak identyfikatorów prywatnych w kodzie.
+- Import i start nigdy nie odtwarzają starych wydarzeń. Nowe operacje kalendarza dopiero po potwierdzeniu odpowiedniego zapisu na Dysku. Zmiany powiązanych wydarzeń weryfikują pochodzenie. Kalendarz nie jest transakcyjny z Dyskiem; w razie błędu sprawdź oba przed ponowieniem. 
+- Testy `node test-core.cjs` i `node test-calendar.cjs` (symulowane API) PASS. Live OAuth, odczyt i zapis na prawdziwym kalendarzu wymagają weryfikacji.
