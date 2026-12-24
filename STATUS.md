@@ -1,9 +1,9 @@
-# Status migracji — 2026-12-23
+# Status migracji — 2026-12-24
 
-- Przygotowana samodzielna webowa wersja Rozliczeń Veri oparta o oryginalny interfejs.
-- Kod (bez kartotek, kwot i treści backupów) trafia do osobnego repozytorium (publiczne na życzenie właściciela, tylko kod).
-- Import oryginalnej kopii: 42 sumy SHA-256, 40 dokumentów, 14 klientów i 154 pozycje zweryfikowane.
-- Test logiki danych w Node: PASS. Brak testów prawdziwego Google OAuth, Drive i iPhone.
-- Właściciel skonfigurował GitHub Pages (main, `/docs`) oraz osobny projekt Google z Drive API i klientem OAuth w trybie Testing. Publiczny Client ID dodany do konfiguracji. Wdrożenie i autoryzacja nadal wymagają sprawdzenia.
-- Następny krok: sprawdzenie logowania i zapisu na danych demonstracyjnych, świeży eksport oraz import produkcyjny po potwierdzeniu działania na iPhonie i Macu.
-- Google Calendar niepodłączony; istniejące powiązania pozostają w źródłowej kopii. Stara aplikacja pozostaje nietknięta.
+- Niezależna webowa wersja Rozliczeń Veri oparta o oryginalny interfejs. Hosting GitHub Pages (main, `/docs`), osobny projekt Google z Drive API i klientem OAuth w trybie Testing.
+- Repozytorium publiczne na życzenie właściciela, tylko kod. Dane i pliki importu nie trafiają do GitHuba.
+- Oryginalny pełny backup zweryfikowany; wszystkie 42 sumy SHA-256 zgodne. Przygotowany plik migracyjny przeszedł walidację, nie zmieniono treści dokumentów.
+- Właściciel potwierdził udane logowanie, import i działanie aplikacji oraz dodanie jej na ekran główny iPhone'a.
+- Niezależny odczyt metadanych Google Drive potwierdził, że folder danych istnieje, zawiera dwie wersje JSON, a folder i pliki nie są udostępnione. Treści wersji nie udało się odczytać przez konektor, więc nie potwierdzono ponownie ich zgodności rekord po rekordzie. 
+- Test logiki danych w Node: PASS. Właściciel powinien sprawdzić synchronizację iPhone–Mac po zwykłym zapisie i zachować oryginalne kopie poza aplikacją.
+- Google Calendar niepodłączony; istniejące powiązania pozostają w źródłowej kopii. Stara aplikacja pozostaje nietknięta do czasu potwierdzenia pełnej zgodności i funkcji kalendarza.
