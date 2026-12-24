@@ -40,3 +40,6 @@
 - Rozpoznawanie kalendarzy po nazwie i roli; trzy kalendarze studia z prawem właściciela, kalendarz Inspiracji udostępniony do odczytu. Brak identyfikatorów prywatnych w kodzie.
 - Import i start nigdy nie odtwarzają starych wydarzeń. Nowe operacje kalendarza dopiero po potwierdzeniu odpowiedniego zapisu na Dysku. Zmiany powiązanych wydarzeń weryfikują pochodzenie. Kalendarz nie jest transakcyjny z Dyskiem; w razie błędu sprawdź oba przed ponowieniem. 
 - Testy `node test-core.cjs` i `node test-calendar.cjs` (symulowane API) PASS. Właściciel potwierdził działanie po skonfigurowaniu API, uprawnień, odczytu i kontrolowanego testu zapisu. Nie odczytano niezależnie logów produkcyjnych.
+
+## Trwałe połączenie — przygotowywana wersja v2 (gałąź `trwale-polaczenie`)
+Aktualny frontend produkcyjny pozostaje niezależny i działa bez nowego backendu. Zobacz `BACKEND.md`. Nie ustawiaj publicznego URL backendu w `docs/backend-config.js` do czasu zweryfikowania serwera i OAuth. Nie wykonuj ponownego importu.

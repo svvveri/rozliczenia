@@ -639,7 +639,7 @@
     }).then(function(res) {
       showToast('Dodano do kalendarza: ' + studio.label);
       var eventId = res && res.payload && res.payload.id;
-      if (eventId && item) {
+      if (eventId && item && !res.durable) {
         item.googleEventId = eventId;
         item.googleCalendarId = studio.calendarId;
         saveClient(client);
@@ -773,7 +773,7 @@
         it.googleEventId = null;
         it.calendarEventDeleted = true;
         var entry = state.trash.find(function(tr) { return tr.data === it; });
-        if (entry && dbNS) dbNS.collection('trash').doc(entry.id).set(entry).catch(function() {});
+        if (entry && dbNS && !mcpNS.durable) dbNS.collection('trash').doc(entry.id).set(entry).catch(function() {});
       });
       var failed = withEvents.length - ok;
       if (failed) showToast('Usunięto z appki, ale NIE udało się usunąć z kalendarza ' + failed + ' z ' + withEvents.length + ' ' + plWydarzen(withEvents.length) + ' — usuń je ręcznie.', true);
@@ -791,10 +791,13 @@
     var studio = studioByKey(newStudioKey);
     if (!studio || !studio.calendarId) { showToast('Wybrane studio nie jest połączone. Wydarzenie pozostało bez zmian.', true); return; }
     mcpNS.callTool('Google Calendar', 'move_event', {
-      calendarId: item.googleCalendarId, eventId: item.googleEventId, itemId: item.id, destination: studio.calendarId
+      calendarId: item.googleCalendarId, eventId: item.googleEventId, itemId: item.id, destination: studio.calendarId,
+      details: {summary: calendarSummary(client,item,note),description: calendarDescription(note),
+      startTime: t.startDate+'T'+t.startTime+':00',endTime:t.endDate+'T'+t.endTime+':00',timeZone:'Europe/Warsaw'}
     }).then(function(res) {
       var newId = res && res.payload && res.payload.id;
       if (!newId) throw new Error('brak id przeniesionego wydarzenia');
+      if(res.durable){showToast('Przeniesiono wydarzenie; aktualizacja godzin w kolejce.');return;}
       item.googleEventId = newId;
       item.googleCalendarId = studio.calendarId;
       saveClient(client);
@@ -1730,7 +1733,7 @@
     document.getElementById('openTrashBtn').onclick = function() { state.view = 'trash'; render(); };
     document.getElementById('openFeedbackBtn').onclick = function() { state.view = 'feedback'; render(); };
     document.getElementById('openBackupBtn2').onclick = function() { state.view = 'backup'; render(); };
-    document.getElementById('calendarReconnectBtn').onclick = function() { if (confirm('Połącz ponownie Google. Upewnij się, że zapis na Dysku został zakończony.')) location.reload(); };
+    document.getElementById('calendarReconnectBtn').onclick = function() { if(window.driveRozliczenia.reauth){window.driveRozliczenia.reauth();return;} if (confirm('Połącz ponownie Google. Upewnij się, że zapis na Dysku został zakończony.')) location.reload(); };
     document.getElementById('hintToggleBtn').onclick = function() {
       state.showHints = !state.showHints;
       saveHintsPref();
@@ -2903,4 +2906,19 @@
   })();
 
   window.addEventListener("rozliczenia-ready", loadAll, {once:true});
+  window.addEventListener("rozliczenia-refresh", function(){
+    if(document.querySelector('.modal-overlay')) return;
+    var el=document.getElementById('app'); el.inert=true;
+    loadAll().finally(function(){ if(!document.getElementById('drive-gate'))el.inert=false; });
+  });
+  window.addEventListener("rozliczenia-calendar-link", function(e){
+    var d=e.detail, apply=function(i){
+      if(!i||i.id!==d.itemId)return;
+      if(d.method==='create_event'||d.method==='move_event'){i.googleEventId=d.eventId;i.googleCalendarId=d.calendarId;}
+      else if(d.method==='delete_event'){i.googleEventId=null;i.calendarEventDeleted=true;}
+    };
+    state.clients.forEach(function(c){c.items.forEach(apply);});
+    state.trash.forEach(function(t){if(t.type==='item')apply(t.data);});
+    if(!document.querySelector('.modal-overlay'))render();
+  });
 })();
