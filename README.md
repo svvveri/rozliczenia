@@ -42,4 +42,4 @@
 - Testy `node test-core.cjs` i `node test-calendar.cjs` (symulowane API) PASS. Właściciel potwierdził działanie po skonfigurowaniu API, uprawnień, odczytu i kontrolowanego testu zapisu. Nie odczytano niezależnie logów produkcyjnych.
 
 ## Trwałe połączenie — przygotowywana wersja v2 (gałąź `trwale-polaczenie`)
-Aktualny frontend produkcyjny pozostaje niezależny i działa bez nowego backendu. Zobacz `BACKEND.md`. Nie ustawiaj publicznego URL backendu w `docs/backend-config.js` do czasu zweryfikowania serwera i OAuth. Nie wykonuj ponownego importu.
+Aktualny frontend produkcyjny pozostaje niezależny i działa bez nowego backendu. Zobacz `BACKEND.md`. Na gałęzi roboczej skonfigurowano adres działającej usługi. Przed publikacją wymagane są testy OAuth i osobna zgoda właściciela. Nie wykonuj ponownego importu.

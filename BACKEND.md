@@ -3,6 +3,8 @@
 **Nie uruchamiać importu. Nie zmieniać głównej gałęzi przed sprawdzeniem backendu.** Dane klientów pozostają w istniejącym prywatnym folderze Drive; Cloud Run jedynie przekazuje żądania, Firestore przechowuje stan autoryzacji i zaszyfrowany grant, nie kopię rozliczeń. Publiczna aplikacja zachowuje adres i wygląd.
 
 ## 1. Serwer
+
+Usługa już działa (potwierdzenie /health w STATUS.md). Poniższe instrukcje wdrożenia są archiwalne. Nie uruchamiaj ponownie skryptu.
 Projekt `rozliczenia-518620`, Cloud Run w Warszawie, 0 minimalnych / 1 maksymalna instancja, rozliczanie za żądania. Firestore Native (domyślna baza, jeśli nie istnieje), Secret Manager, Cloud Build i Artifact Registry. Zakładany koszt przy małej aktywności mieści się w limitach darmowych, ale **nie jest gwarantowane 0 zł** (także egress, storage, build, logi, nadużycie publicznego endpointu). Ustaw alert budżetu; nie traktuj jako sztywnego limitu.
 
 Cloud Shell (na koncie właściciela):
@@ -20,7 +22,7 @@ Skrypt wymaga wpisania TAK, tworzy dedykowane konta usługi i zasoby tylko w pro
 - Publiczne adresy różnych projektów tego samego właściciela GitHub Pages mają wspólny origin. Traktuj wszystkie publikowane tam skrypty jako zaufane; nie publikuj nieufnego kodu. Lokalna kopia szyfrowana kluczem przeglądarki jest dostępna na odblokowanym urządzeniu, nie chroni przed złośliwym skryptem tego samego originu ani wyczyszczeniem danych Safari.
 
 ## 3. Aktywacja i weryfikacja (jeszcze niewykonana)
-1. Przekaż sam publiczny URL Run. Sprawdź `/health`; dalej skonfiguruj callback i status OAuth. Ustaw ten URL w `docs/backend-config.js` na gałęzi roboczej, wprowadź do main dopiero po uzgodnionym oknie testu. Pusta konfiguracja uruchamia stary adapter.
+1. Adres jest już w `docs/backend-config.js` na gałęzi roboczej. Sprawdź callback i status OAuth. Publikacja na main wymaga osobnej zgody po testach. Pusta konfiguracja uruchamia stary adapter.
 2. Pierwsze otwarcie na iPhonie/Macu: wpisz prywatny kod konfiguracji, otwórz Google, zaakceptuj zakresy, skopiuj jednorazowy kod z callbacku, wróć na właściwe urządzenie i potwierdź. Klucz urządzenia zachowuje się po zamknięciu i restarcie, o ile system nie usunie danych witryny. Refresh Google działa po stronie serwera; cofnięcie zgody, polityka Google lub wyczyszczenie danych mogą wymagać ponownego parowania. Nie obiecujemy sesji wiecznej.
 3. Potwierdź istniejącą liczbę klientów, rekordy, kalendarze bez importu. Nie tworzyć wpisów testowych bez zgody. Sprawdź zamknięcie/ponowne otwarcie, upływ ważności tokena, pracę bez internetu po pobraniu zasobów PWA i odtworzenie po powrocie sieci.
 4. Zapis offline jest potwierdzony lokalnie dopiero po transakcji IndexedDB; wersję na Drive potwierdza osobny status. Proces przed pierwszym zakończonym zapisem lokalnym może zostać przerwany przez iOS. Wersje Drive append-only; jednoznaczne różne dokumenty mogą zostać scalone, ten sam zmieniony dokument lub rozgałęziona historia → zatrzymanie i eksport odzyskiwania. Nie kasuj historii ani kopii lokalnej.
@@ -28,4 +30,4 @@ Skrypt wymaga wpisania TAK, tworzy dedykowane konta usługi i zasoby tylko w pro
 6. Rollback: **przed** wyłączeniem nowego trybu wyeksportuj kopię odzyskiwania i upewnij się, że kolejka jest pusta. Nie usuwaj IndexedDB ani historii Drive. Zmienna backend-config pusta przywraca stary adapter; nie używać równocześnie starego i nowego trybu.
 
 ## Testy
-`node test-core.cjs`, `node test-calendar.cjs`, `node test-offline.cjs`; składnia JS i skryptu shell. Testy lokalne nie zastępują integracji Firestore, OAuth i fizycznego Safari. Weryfikacja produkcyjna wstrzymana do uruchomienia infrastruktury.
+`node test-core.cjs`, `node test-calendar.cjs`, `node test-offline.cjs`; składnia JS i skryptu shell. Testy lokalne nie zastępują integracji Firestore, OAuth i fizycznego Safari. Weryfikacja produkcyjna wstrzymana do uzgodnienia testu OAuth.

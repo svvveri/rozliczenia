@@ -1,3 +1,2 @@
-// Public service URL only. Keep the current app unchanged until deployment.
-// Set after the Cloud Run service and OAuth callback are configured.
-window.ROZLICZENIA_BACKEND = '';
+// Public Cloud Run URL. OAuth verification pending.
+window.ROZLICZENIA_BACKEND = 'https://rozliczenia-auth-633020025193.europe-central2.run.app';
