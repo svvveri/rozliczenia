@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polityka prywatności · Rozliczenia</title>
+<style>
+body { margin:0; color:#172f35; background:#f6f8f5; font:1.0625rem/1.65 system-ui,sans-serif }
+main { max-width:42rem; margin:auto; padding:clamp(1.25rem,6vw,4rem) 1.25rem 4rem }
+header { border-top:4px solid #12665b; padding-top:1rem; color:#12665b; font-weight:700; letter-spacing:.1em; font-size:.8rem }
+h1,h2 { line-height:1.18; text-wrap:balance }
+h1 { font-size:clamp(2rem,6vw,3rem); margin:.7em 0 .4em }
+h2 { margin:1.65em 0 .5em; font-size:1.35rem }
+.lead { font-size:1.2rem; color:#38565b }
+a { color:#075e54; text-underline-offset:.2em }
+nav { display:flex; flex-wrap:wrap; gap:1rem 2rem; border-top:1px solid #adc7c0; margin-top:2rem; padding-top:1rem }
+section:target { border-left:3px solid #12665b; padding-left:1rem }
+</style>
+</head>
+<body>
+<main>
+<header>ROZLICZENIA · APLIKACJA PRYWATNA</header>
+<h1>Polityka prywatności</h1>
+<p class="lead">Rozliczenia służą wyłącznie właścicielowi aplikacji. Poniżej opisujemy obecną wersję oraz planowaną zmianę sposobu logowania.</p>
+<h2>Jak dziś działa aplikacja</h2>
+<p><strong>Dysk Google.</strong> Przeglądarka korzysta z krótkotrwałego tokena Google przechowywanego w pamięci. Aplikacja odczytuje i zapisuje pliki utworzone lub otwarte za jej pomocą. Każdy potwierdzony zapis tworzy pełną wersję danych, w tym kartotek klientów, pozycji rozliczeń, ustawień i powiązań z wydarzeniami.</p>
+<p><strong>Kalendarz Google.</strong> Po udzieleniu dostępu aplikacja odczytuje listę kalendarzy, uprawnienia i szczegóły wydarzeń, w tym terminy i identyfikatory. Pozwala tworzyć, zmieniać i usuwać powiązane wydarzenia w wybranych własnych kalendarzach. Z wybranego kalendarza udostępnionego korzysta tylko do odczytu.</p>
+<p><strong>Inne usługi.</strong> GitHub Pages udostępnia publiczne pliki aplikacji. Dokumenty rozliczeniowe są przechowywane na prywatnym Dysku Google. Przy wyszukiwaniu firmy aplikacja wysyła wpisany NIP i datę do API Ministerstwa Finansów.</p>
+<h2>Po planowanym włączeniu trwałego połączenia</h2>
+<p>Serwer w Google Cloud Run będzie sprawdzał adres e-mail i identyfikator konta Google właściciela oraz pośredniczył w przesyłaniu żądań i odpowiedzi z Dysku i Kalendarza. Obejmie to treść dokumentów i dane wydarzeń.</p>
+<p>Firestore będzie przechowywać dane parowania, klucze publiczne urządzeń i zaszyfrowane dane autoryzacji, w tym token odświeżania. Pozwoli to odnowić dostęp bez każdorazowego logowania. Przeglądarka będzie przechowywać lokalny klucz urządzenia oraz zaszyfrowaną kopię roboczą i kolejkę zmian do synchronizacji.</p>
+<h2>Cofnięcie dostępu i usuwanie danych</h2>
+<p>Właściciel może wybrać Rozliczenia w <a href="https://myaccount.google.com/connections">połączeniach konta Google</a> i cofnąć dostęp. Nie usuwa to automatycznie dokumentów, wydarzeń, pobranych kopii ani danych zapisanych na urządzeniach lub serwerze.</p>
+<p>Wcześniejsze wersje na Dysku mogą zawierać usunięte później pozycje. Aplikacja nie usuwa ich według stałego harmonogramu. Ręczne usunięcie części historii może uniemożliwić dalszy zapis. Przed usuwaniem danych trzeba zabezpieczyć niezapisane zmiany i sprawdzić kopie.</p>
+<p>Zobacz także <a href="https://developers.google.com/terms/api-services-user-data-policy" lang="en">Google API Services User Data Policy</a>.</p>
+<h2>Gdzie pozostają kopie</h2>
+<p>Właściciel zarządza plikami na Dysku, wydarzeniami w Kalendarzu i pobranymi eksportami osobno. Usunięcie eksportu z urządzenia nie zmienia historii na Dysku.</p>
+<p>Po aktywacji trwałego połączenia wyczyszczenie danych witryny może usunąć lokalny klucz i niezapisane zmiany. Najpierw trzeba potwierdzić synchronizację. Wyłączenie urządzenia na serwerze blokuje dostęp, ale zachowuje jego wpis.</p>
+<p>Po zakończeniu parowania serwer usunie tymczasowy wpis tej próby i zastąpi poprzednie upoważnienie właściciela. Wygaśnięcie kodu nie oznacza usunięcia wpisu niedokończonej próby. Kod aplikacji nie wyznacza stałego terminu usuwania tych wpisów, rejestracji urządzeń ani logów infrastruktury.</p>
+<h2>Kontakt w sprawie danych</h2>
+<p>Pytania o przechowywanie danych i prośby o ich usunięcie można kierować do administratora na adres <a style="overflow-wrap:anywhere" href="mailto:topswaggerentertainment@protonmail.com">topswaggerentertainment@protonmail.com</a>. Nie przesyłaj kodów logowania ani kopii dokumentów.</p>
+<nav><a href="../warunki/">Warunki korzystania</a> <a href="../o-aplikacji/">O aplikacji Rozliczenia</a></nav>
+</main>
+</body>
+</html>
