@@ -17,11 +17,16 @@
 - Szersza migracja Claude: dalej osobno ocenić pozostałe aplikacje i artefakty na podstawie przygotowanego raportu i archiwum; nie deklarować ukończenia całej migracji na podstawie samego uruchomienia Rozliczeń.
 
 
+
 ## Trwałe połączenie — 2026-12-24 (gałąź robocza)
 - Przyczyna: Google GIS używa krótkotrwałego tokena w pamięci, bez refresh tokena; iPhone po wygaśnięciu sesji blokuje UI. Użytkownik potwierdził podpięcie konta rozliczeniowego Google Cloud do projektu Rozliczenia.
 - Przygotowano backend Cloud Run z OAuth Authorization Code + PKCE, refresh tokenem szyfrowanym po stronie serwera, osobnym Secret Manager i Firestore na autoryzację urządzeń. Bez tokenów Google w nowym frontendzie. Dopuszczone tylko konto właściciela, podpisy urządzeń i ochrona przed replay. Adres aplikacji bez zmian.
 - Przygotowano lokalny szyfrowany dziennik operacji, zapis przed uploadem, identyfikator pliku Drive przydzielany przed uploadem, odczyt i sprawdzenie wersji po zapisie, rebase różnych dokumentów i blokadę/eksport przy konflikcie tego samego dokumentu. Bez usuwania/importowania/nadpisywania starej bazy. Kolejka kalendarza; operacje o niepewnym wyniku wymagają sprawdzenia, nie są ślepo ponawiane.
 - Stan: kod na gałęzi roboczej, backend-config wskazuje istniejącą usługę Cloud Run, main i produkcyjna baza nietknięte. PASS: składnia, test-core, test-calendar, test-offline (logika i sygnatura urządzenia). Nie wykonano integracji Firestore/Google API na żywo ani testów fizycznego iPhone/Mac. Nie twierdzić, że problem jest już rozwiązany produkcyjnie.
-- Następne: sprawdzić callback istniejącego klienta OAuth i status Audience, a w przypadku Testing uzgodnić przejście na Production dla długotrwałego refresh tokena (jedno konto nadal w allowliście backendu), potwierdzić dostęp do starego folderu bez importu. Potem aktywować frontend, sprawdzić restart oraz offline i konflikt przed akceptacją. Brak pliku AGENTS.md na main w chwili odczytu.
-
 - Klaudia potwierdziła w konsoli działającą usługę `rozliczenia-auth` w `europe-central2` (ostatnia aktualizacja 24.12, 14:41 CET). Z Maca GET `https://rozliczenia-auth-633020025193.europe-central2.run.app/health` zwrócił HTTP 200 i `{"ok":true}`. Potwierdza to dostępność serwera. OAuth, odświeżanie tokena i trwały zapis pozostają do sprawdzenia.
+
+## Przygotowanie bezpośredniej aktualizacji
+- Zachowano ustalenia z main 6ca1e15 dotyczące problemu na iPhonie i rozwiązania z 9302f67. Backend już działa. Klaudia potwierdziła zapis callbacku, status zapisu na Macu i eksport poprawnego JSON. Nie zweryfikowano kompletności kopii.
+- Właściciel wybrał aktualizację istniejącej aplikacji i akceptuje zastąpienie wspólnego grantu przy parowaniu. Bez osobnego profilu i próby z PR #3. Bez ponownego importu.
+- Lokalnie przeszły testy core, calendar, offline i składnia. Chromium z symulowanym API na stronie startowej potwierdził otwarcie istniejącej wersji oraz zatrzymanie przy braku folderu, bez zapisu do Google. Brak testów rzeczywistego OAuth, Safari i PWA na urządzeniach.
+- Po zgodzie opublikować strony PR #2, skonfigurować Branding i Production, następnie aktywować PR #1. Sparować kolejno Maca i iPhone’a, sprawdzić odczyt, ponowne otwarcie i odnowienie sesji. Nie uznawać wdrożenia za zakończone przed weryfikacją.

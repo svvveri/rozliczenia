@@ -103,8 +103,20 @@
     if(ready){const cancel=document.createElement('button');cancel.textContent='Wróć do danych lokalnych';cancel.onclick=hide;card.append(cancel);}
   }
   function finishPanel(){
-    const card=panel('Potwierdź parowanie','Wklej jednorazowy kod z Google.');const input=document.createElement('input');input.autocomplete='off';input.placeholder='Kod parowania';card.append(input);const b=document.createElement('button');b.textContent='Połącz';card.append(b);
-    b.onclick=async()=>{b.disabled=true;try{await S.pairFinish(input.value);input.value='';reauth=false;if(ready){hide();schedule();}else await connectExisting();}catch(e){b.disabled=false;alert(err(e));}};
+    const card=panel('Potwierdź parowanie','Wklej jednorazowy kod z Google.');const input=document.createElement('input');input.autocomplete='off';input.type='password';input.placeholder='Kod parowania';card.append(input);const b=document.createElement('button');b.textContent='Połącz';card.append(b);
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{await S.pairFinish(input.value);}
+      catch(e){b.disabled=false;alert(err(e));return;}
+      input.value='';reauth=false;
+      if(ready){hide();schedule();return;}
+      try{await connectExisting();}
+      catch(e){
+        panel('Urządzenie połączone',err(e)+' Nie importuj danych.',[
+          {text:'Ponów odczyt',run:()=>location.reload()}
+        ]);
+      }
+    };
   }
   function enqueue(op){
     if(!ready||blocked)return Promise.reject(Error('Zapis niedostępny.'));
