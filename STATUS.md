@@ -25,3 +25,6 @@
 - Następne: sprawdzić callback istniejącego klienta OAuth i status Audience, a w przypadku Testing uzgodnić przejście na Production dla długotrwałego refresh tokena (jedno konto nadal w allowliście backendu), potwierdzić dostęp do starego folderu bez importu. Potem aktywować frontend, sprawdzić restart oraz offline i konflikt przed akceptacją. Brak pliku AGENTS.md na main w chwili odczytu.
 
 - Klaudia potwierdziła w konsoli działającą usługę `rozliczenia-auth` w `europe-central2` (ostatnia aktualizacja 24.12, 14:41 CET). Z Maca GET `https://rozliczenia-auth-633020025193.europe-central2.run.app/health` zwrócił HTTP 200 i `{"ok":true}`. Potwierdza to dostępność serwera. OAuth, odświeżanie tokena i trwały zapis pozostają do sprawdzenia.
+
+## Próba lokalna poza docs
+Na osobnej gałęzi proba-odczytu przygotowano probe/README.md. Chromium z symulowanym backendem potwierdził parowanie, odczyt po przeładowaniu i blokadę uploadu. Brak wyniku rzeczywistego OAuth i odświeżania.
