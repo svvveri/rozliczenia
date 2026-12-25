@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const C=require('./docs/drive-core.js'),O=require('./docs/offline-core.js');
+const doc=(id,amount)=>({collection:'clients',id,data:{id,labelId:null,items:[{id:id+'-1',price:amount,producer:'veri'}]}});
+const base=C.toMap([doc('a',1),doc('b',2)]),local=C.toMap([doc('a',11),doc('b',2)]),remote=C.toMap([doc('a',1),doc('b',22)]);
+assert.deepEqual(C.asDocs(O.rebase(C,base,local,remote)),[doc('a',11),doc('b',22)]);
+assert.throws(()=>O.rebase(C,base,local,C.toMap([doc('a',44),doc('b',2)])),/Konflikt/);
+assert.deepEqual(C.asDocs(C.apply(remote,O.diff(C,remote,O.rebase(C,base,local,remote)))),[doc('a',11),doc('b',22)]);
+assert.deepEqual(C.asDocs(O.rebase(C,base,local,local)),C.asDocs(local));
+const {webcrypto,createHash,createPublicKey,verify}=require('node:crypto');
+(async()=>{const p=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+const raw=Buffer.from(JSON.stringify({url:'https://www.googleapis.com/drive/v3/files'}));
+const msg=Buffer.from(['rozliczenia-v1','/api','1760000000000','abc',createHash('sha256').update(raw).digest('hex')].join('\n'));
+const sig=await webcrypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},p.privateKey,msg);
+const jwk=await webcrypto.subtle.exportKey('jwk',p.publicKey);
+assert(verify('sha256',msg,{key:createPublicKey({key:jwk,format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(sig)));
+await assert.rejects(webcrypto.subtle.exportKey('jwk',p.privateKey));
+console.log('PASS: independent document rebase, same-document conflict, device key signature and non-exportable private key.');
+})().catch(e=>{console.error(e);process.exit(1);});

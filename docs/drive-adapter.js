@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(window.ROZLICZENIA_BACKEND)return;
   const C=window.RozliczeniaCore, API='https://www.googleapis.com/drive/v3', UP='https://www.googleapis.com/upload/drive/v3';
   const status=document.getElementById('drive-status');
   const scope='https://www.googleapis.com/auth/drive.file';

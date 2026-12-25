@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://wl-api.mf.gov.pl; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://rozliczenia-auth-633020025193.europe-central2.run.app https://www.googleapis.com https://accounts.google.com/gsi/ https://wl-api.mf.gov.pl; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -289,10 +289,15 @@
 <div id="drive-status" role="status"></div>
 
 <script src="./config.js"></script>
+<script src="./backend-config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script src="./drive-core.js"></script>
 <script src="./calendar-adapter.js"></script>
+<script src="./session-store.js"></script>
+<script src="./offline-core.js"></script>
 <script src="./drive-adapter.js"></script>
+<script src="./durable-drive.js"></script>
 <script src="./app.js"></script>
+<script src="./register-offline.js"></script>
 </body>
 </html>
