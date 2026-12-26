@@ -1,6 +1,6 @@
 # Rozliczenia — niezależna wersja webowa (Google Drive)
 
-**STATUS: aktualny stan wdrożenia i weryfikacji jest w [STATUS.md](STATUS.md).** Uproszczone parowanie zostało opublikowane; rzeczywiste połączenie z Google i odczyt danych wymagają potwierdzenia na urządzeniach. Nie wykonano zapisów danych produkcyjnych.
+**STATUS: aktualny stan wdrożenia i weryfikacji jest w [STATUS.md](STATUS.md).** Uproszczone parowanie zostało opublikowane i właściciel potwierdził działanie na Macu i iPhonie. Odnowienie tokena po upływie ważności pozostaje do sprawdzenia. Nie wykonano zapisów danych produkcyjnych.
 
 ## Co się zmienia
 - Jedyny profil to Veri. Dane nie wychodzą do żadnego modelu AI.
@@ -45,4 +45,4 @@ Poniższe kroki są zachowaną historią pierwotnej migracji, nie instrukcją dl
 ## Trwałe połączenie — uproszczone parowanie
 Aktualny frontend v2 korzysta z istniejącego backendu Cloud Run i zachowuje lokalną kopię, kolejkę Drive i Calendar oraz backup JSON. Właściciel zgłosił, że na Macu ekran wpisania kodu kończył się dwukrotnie błędem `Invalid or expired pairing`. W nowej wersji konfiguracja ma jeden prywatny kod, jeden przycisk „Połącz z Google” i automatyczne dokończenie na tym samym kluczu urządzenia po zgodzie Google. Kod z callbacku pozostaje jedynie w zwiniętym bloku zgodności dla starych, już otwartych wersji aplikacji.
 
-Nowa ścieżka używa podpisanego `POST /pair/status` z losowym nonce. Backend sprawdza stan, klucz, ważność i OAuth właściciela. Krótki, grant-free receipt pozwala bezpiecznie ponowić status po utracie HTTP odpowiedzi bez ponownego zapisu grantu. Użytkownik może też przerwać oczekiwanie i zacząć ponownie bez czekania na wygaśnięcie. Testy transakcji i UI Chromium sprawdzają te ścieżki z symulowanym API. Nie wykonano testu OAuth na żywo ani fizycznego testu Safari/PWA. Szczegóły w `BACKEND.md`.
+Nowa ścieżka używa podpisanego `POST /pair/status` z losowym nonce. Backend sprawdza stan, klucz, ważność i OAuth właściciela. Krótki, grant-free receipt pozwala bezpiecznie ponowić status po utracie HTTP odpowiedzi bez ponownego zapisu grantu. Użytkownik może też przerwać oczekiwanie i zacząć ponownie bez czekania na wygaśnięcie. Testy transakcji i UI Chromium sprawdzają te ścieżki z symulowanym API. Testy automatyczne nie obejmują OAuth na żywo ani fizycznego Safari/PWA; późniejsze potwierdzenie użytkownika opisano w STATUS.md. Szczegóły w `BACKEND.md`.
