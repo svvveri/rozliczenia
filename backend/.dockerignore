@@ -1,4 +1,5 @@
 *
 !package.json
 !server.mjs
+!pairing-core.mjs
 !Dockerfile
