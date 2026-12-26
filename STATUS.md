@@ -1,5 +1,15 @@
-# Status migracji — 2026-12-24
+# Status Rozliczeń — 2026-12-26
 
+## Uproszczenie parowania — 2026-12-26
+- Pracę wznowiono z aktualnego `origin/main` (`eb2c00c`, zawiera wcześniejsze PR #1 i #2). Zachowano bazę Drive, granty, kolejkę, backup i aplikację pod istniejącym adresem.
+- Właściciel zgłosił dwa błędy `Invalid or expired pairing` na Macu. Zmieniono flow na jeden prywatny kod konfiguracji i przycisk „Połącz z Google”; po zgodzie Google ta sama przeglądarka kończy parowanie automatycznie podpisanym `/pair/status`. Stan próby w IndexedDB pozwala wznowić po przeładowaniu. Backend sprawdza właściciela, verified email/sub, podpis urządzenia, nonce, krótki termin i atomowe powiązanie.
+- Brak drugiego kodu zachowuje wymagane dowody: callback OAuth zawiera losowy `state` i jest chroniony PKCE; urządzenie finalizuje wyłącznie próbę z tym stanem i świeżym podpisem zapisanego klucza publicznego. Losowy stan bez klucza nie wystarcza. Stary `/pair/finish` pozostał dla zgodności przejściowej.
+- PASS lokalnie: `node --check` dla zmienionego backendu i JS, `test-core.cjs`, `test-calendar.cjs`, `test-offline.cjs` oraz `test-pairing-ui.cjs`. UI przetestowano w Chromium na lokalnej stronie aplikacji z symulowanym API: ścieżka zgody/połączenia, urządzenie nieparowane, odmowa dla obcego urządzenia, wygaśnięcie i wznowienie po przeładowaniu.
+- Te testy nie weryfikują Firestore, rzeczywistej zgody OAuth, OAuth callback end-to-end ani Safari/PWA na fizycznym Macu/iPhonie. W tej pracy nie odczytywano ani nie zapisywano danych produkcyjnych, nie wdrażano Cloud Run/GCP ani GitHub Pages.
+- W kontekście zadania właściciel podał, że produkcyjne `/health`, OAuth Production i callback działają oraz że backup JSON na Macu istnieje. To informacja właściciela, nie niezależny test wykonany w tej zmianie.
+- Szczegóły kolejności backend → frontend i ograniczenia: `BACKEND.md`. Zmiana jest gotowa do PR i przeglądu; nie została scalona ani wdrożona.
+
+## Historia migracji (stan do 2026-12-24)
 - Niezależna webowa wersja Rozliczeń Veri oparta o oryginalny interfejs. Hosting GitHub Pages (main, `/docs`), osobny projekt Google z Drive API i klientem OAuth w trybie Testing.
 - Repozytorium publiczne na życzenie właściciela, tylko kod. Dane i pliki importu nie trafiają do GitHuba.
 - Oryginalny pełny backup zweryfikowany; wszystkie 42 sumy SHA-256 zgodne. Przygotowany plik migracyjny przeszedł walidację, nie zmieniono treści dokumentów.

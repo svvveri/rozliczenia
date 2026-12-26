@@ -57,18 +57,53 @@ async function pairStart(req,body,raw){
   u.search=new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:redirect,response_type:'code',scope:scopes.join(' '),access_type:'offline',prompt:'consent',state,code_challenge:challenge,code_challenge_method:'S256',login_hint:OWNER_EMAIL}).toString();
   return {state,url:u.href};
 }
+async function pairStatus(req,body,raw){
+  const ref=pairRef(body.state),id=String(req.headers['x-device']||'');
+  return db.runTransaction(async tx=>{
+    const snap=await tx.get(ref),d=snap.data();
+    if(!d||d.id!==id)fail(403,'Invalid or expired pairing');
+    if(d.expires<Date.now())fail(410,'Pairing expired. Start again with the setup code.');
+    const nonce=signed(req,'/pair/status',raw,d.jwk),now=Date.now();
+    const nonces=(d.statusNonces||[]).filter(n=>n.t>now-180000);
+    if(nonces.some(n=>n.n===nonce))fail(401,'Repeated device proof');
+    if(nonces.length>=180)fail(429,'Too many pairing checks');
+    nonces.push({n:nonce,t:now});
+    if(d.phase==='started'||d.phase==='exchanging'){
+      tx.update(ref,{statusNonces:nonces});
+      return {status:'pending'};
+    }
+    if(d.phase==='cancelled'){
+      tx.delete(ref);
+      return {status:'cancelled'};
+    }
+    if(d.phase==='failed'){
+      tx.delete(ref);
+      return {status:'failed',reason:d.failure||'oauth_unavailable'};
+    }
+    if(d.phase!=='complete')fail(403,'Invalid or expired pairing');
+    const previous=await tx.get(owner),next=unseal(d.grant);
+    if(previous.exists&&unseal(previous.data().grant).sub!==next.sub)fail(403,'Different Google identity');
+    tx.set(owner,{grant:d.grant});
+    tx.set(devRef(d.id),{jwk:d.jwk,nonces:[],revoked:false,pairedAt:now});
+    tx.delete(ref);
+    return {status:'paired'};
+  });
+}
 async function oauthCallback(u,res){
   const state=u.searchParams.get('state'),ref=pairRef(state);
-  const d=await db.runTransaction(async tx=>{const s=await tx.get(ref);const p=s.data();if(!p||p.expires<Date.now()||p.phase!=='started')fail(400,'Pairing expired');tx.update(ref,{phase:'exchanging'});return p;});
-  if(!u.searchParams.get('code'))fail(400,'Google consent cancelled');
-  const t=await tokenRequest({grant_type:'authorization_code',code:u.searchParams.get('code'),redirect_uri:redirect,code_verifier:d.verifier});
-  if(!t.refresh_token||!scopes.filter(s=>s.startsWith('https://www.googleapis.com/auth/')).every(s=>String(t.scope||'').split(' ').includes(s)))fail(403,'All permissions and offline authorization required');
-  const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+t.access_token},signal:AbortSignal.timeout(20000)});const who=await r.json();
-  if(!r.ok||who.email_verified!==true||String(who.email).toLowerCase()!==OWNER_EMAIL.toLowerCase()||!who.sub)fail(403,'Only the owner may pair');
-  const code=b64(randomBytes(18));
-  await ref.update({phase:'complete',codeHash:hash(code),grant:seal({refresh:t.refresh_token,sub:who.sub}),verifier:'',expires:Date.now()+10*60e3});
+  const d=await db.runTransaction(async tx=>{const s=await tx.get(ref);const p=s.data();if(!p||p.expires<Date.now()||p.phase!=='started')fail(400,'Pairing expired');if(u.searchParams.get('error')){tx.update(ref,{phase:'cancelled'});return null;}tx.update(ref,{phase:'exchanging'});return p;});
+  if(!d){res.writeHead(200,{...noStore,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"});return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rozliczenia</title><body style="font:18px system-ui;padding:24px"><h1>Połączenie nie zostało zakończone</h1><p>Wróć do aplikacji Rozliczenia. Możesz bezpiecznie spróbować ponownie.</p><p><a href="'+app+'?pair=resume">Wróć do Rozliczeń</a></p></body>');}
+  let failure='oauth_unavailable',t,who;
+  try{
+    t=await tokenRequest({grant_type:'authorization_code',code:u.searchParams.get('code'),redirect_uri:redirect,code_verifier:d.verifier});
+    if(!t.refresh_token||!scopes.filter(s=>s.startsWith('https://www.googleapis.com/auth/')).every(s=>String(t.scope||'').split(' ').includes(s))){failure='missing_permissions';fail(403,'All permissions and offline authorization required');}
+    const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+t.access_token},signal:AbortSignal.timeout(20000)});who=await r.json();
+    if(!r.ok||who.email_verified!==true||String(who.email).toLowerCase()!==OWNER_EMAIL.toLowerCase()||!who.sub){failure='owner_mismatch';fail(403,'Only the owner may pair');}
+    const code=b64(randomBytes(18));
+    await ref.update({phase:'complete',codeHash:hash(code),grant:seal({refresh:t.refresh_token,sub:who.sub}),verifier:'',expires:Date.now()+10*60e3});
+  }catch(e){try{await ref.update({phase:'failed',failure});}catch{}throw e;}
   res.writeHead(200,{...noStore,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"});
-  res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rozliczenia</title><body style="font:18px system-ui;padding:24px"><h1>Google połączony</h1><p>Skopiuj kod i wprowadź go w aplikacji Rozliczenia na urządzeniu, z którego zacząłeś parowanie. Nie udostępniaj nikomu.</p><pre style="font-size:20px;white-space:pre-wrap">'+code+'</pre><p>Wróć do aplikacji. Kod wygaśnie za 10 minut.</p></body>');
+  res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rozliczenia</title><body style="font:18px system-ui;padding:24px"><h1>Google połączony</h1><p>Wróć do aplikacji Rozliczenia na tym samym urządzeniu. Połączenie dokończy się automatycznie.</p><p><a href="'+app+'?pair=resume">Wróć do Rozliczeń</a></p><details><summary>Stara wersja aplikacji nie aktualizuje się?</summary><p>Ta jednorazowa zgodność jest potrzebna tylko dla wersji, która prosi o kod po zgodzie Google:</p><pre style="font-size:20px;white-space:pre-wrap">'+code+'</pre></details></body>');
 }
 async function pairFinish(req,body,raw){
   const ref=pairRef(body.state);
@@ -107,6 +142,7 @@ http.createServer(async(req,res)=>{
     if(req.method!=='POST')fail(405,'Method denied');
     const {value,raw}=await json(req);
     if(path==='/pair/start')return send(res,200,await pairStart(req,value,raw),c);
+    if(path==='/pair/status')return send(res,200,await pairStatus(req,value,raw),c);
     if(path==='/pair/finish')return send(res,200,await pairFinish(req,value,raw),c);
     if(path==='/api'){await authorize(req,path,raw);return send(res,200,await proxy(value),c);}
     fail(404,'Unknown endpoint');

@@ -1,17 +1,18 @@
 # Rozliczenia — niezależna wersja webowa (Google Drive)
 
-**STATUS: migracja funkcjonalna zakończona według testów właściciela (2026-12-24).** Zachowuje źródło HTML/CSS/JS dotychczasowych Rozliczeń Veri (bez zależności od Claude), nie zawiera danych klientów. Działa na HTTPS. Właściciel potwierdził logowanie, import i działanie na iPhonie i Macu. Nie zweryfikowano niezależnie zawartości produkcyjnej bazy rekord po rekordzie.
+**STATUS: istniejący backend i dane pozostają; uproszczone parowanie przygotowane do przeglądu (2026-12-26).** Właściciel zgłosił dwa nieudane parowania na Macu. Zmiana frontendu i backendu nie została wdrożona. Nie wykonano zapisów produkcyjnych.
 
 ## Co się zmienia
 - Jedyny profil to Veri. Dane nie wychodzą do żadnego modelu AI.
 - Logowanie Google; zakres uprawnień Drive: `drive.file` — pliki utworzone/otwarte przez tę aplikację.
 - Widoczny folder `!Rozliczenia` w Twoim prywatnym My Drive. Każdy potwierdzony zapis tworzy nowy kompletny plik JSON (klienci, wytwórnie, kosz, zgłoszenia i ustawienia), a nie nadpisuje starszego. Wersje są także historią kopii. Niezależny eksport na Maca nadal zalecany. Nie usuwaj ręcznie plików historii, bo aplikacja nie zaakceptuje przerwanej historii.
 - Jednoczesny zapis może stworzyć dwie wersje; obie pozostają na Dysku. Po wykryciu konfliktu aplikacja wstrzymuje zapis, oferuje eksport sesji i wymaga ręcznego uzgodnienia wersji. Nie deklarujemy transakcyjności Google Drive. W praktyce edytuj na jednym urządzeniu na raz i czekaj na potwierdzenie.
-- Do zapisu potrzebny internet. Token OAuth jest tylko w pamięci, po wygaśnięciu trzeba połączyć się ponownie; ponowne logowanie może być wymagane.
+- Do synchronizacji potrzebny internet; zmiany są zachowywane lokalnie i trafiają do kolejki. W trwałym połączeniu refresh token jest przechowywany zaszyfrowany po stronie backendu. Cofnięcie zgody Google, wyczyszczenie danych witryny albo polityka Google może wymagać ponownego parowania.
 - Integracja Google Calendar jest uruchomiona i działa według testów właściciela. Identyfikatory i relacje istniejących wydarzeń są zachowane. NIP pozostaje funkcją dotychczasowego frontendu, jeszcze niezweryfikowaną bezpośrednio w przeglądarce.
 
 ## Konfiguracja — instrukcja odtworzenia (już wykonana w produkcji)
 **Nie importuj ponownie bazy działającej aplikacji.**
+Poniższe kroki są zachowaną historią pierwotnej migracji, nie instrukcją dla obecnej aplikacji. Nie twórz ponownie projektu ani OAuth, nie importuj danych. Dla wdrożenia aktualizacji użyj sekcji „Wdrożenie i weryfikacja” w `BACKEND.md`.
 1. W osobnym repozytorium `svvveri/rozliczenia` umieszczaj wyłącznie kod. Repozytorium jest publiczne ze względu na GitHub Pages Free. **Nigdy nie commituj backupu, importu, tokenów ani danych klientów.**
 2. W Settings → Pages wybierz Deploy from a branch, branch `main`, katalog `/docs`, Save. Wymuś HTTPS. Adres aplikacji: `https://svvveri.github.io/rozliczenia/` (po udanym wdrożeniu). Używaj osobnego projektu OAuth, nie klienta Notatnika.
 3. Na https://console.cloud.google.com utwórz nowy projekt Rozliczenia, włącz Google Drive API.
@@ -26,7 +27,7 @@
 8. W Safari na iPhonie wybierz Udostępnij → Dodaj do ekranu początkowego. Na Macu otwórz ten sam link.
 9. Przed przejściem produkcyjnym wykonaj świeży eksport z Claude, bez równoczesnej edycji. Importuj do pustej konfiguracji produkcyjnej, porównaj liczebności i kwoty, sprawdź realny zapis na iPhonie i odczyt na Macu. Nie wyłączaj starej aplikacji przed ukończeniem tego kroku.
 
-## Weryfikacja wykonana
+## Historyczna walidacja migracji
 - Oryginalny backup: wszystkie 42 sumy; 40 dokumentów; 14 klientów / 154 pozycje, 2 wytwórnie, 21 kosza, 1 zgłoszenie, 2 ustawienia. Format importu przeszedł walidację, treści JSON zachowane.
 - Składnia plików JS poprawna; testy logiki wersjonowania, edycji, usuwania, konfliktu i odrzucenia obcego profilu przeszły w Node.
 - Właściciel potwierdził publikację, logowanie i import. Stara baza pozostała nietknięta.
@@ -36,10 +37,12 @@
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`
   - `https://www.googleapis.com/auth/calendar.events.owned`
   - `https://www.googleapis.com/auth/calendar.events.readonly`
-- Pozostaw `drive.file` i tryb Testing. Odśwież aplikację i wybierz połączenie z Google i Kalendarzem. Można nadal wybrać tylko Dysk.
+- Zakresy Drive i Calendar oraz tryb Production są już skonfigurowane według informacji właściciela. Nie zmieniaj ich przy tej aktualizacji.
 - Rozpoznawanie kalendarzy po nazwie i roli; trzy kalendarze studia z prawem właściciela, kalendarz Inspiracji udostępniony do odczytu. Brak identyfikatorów prywatnych w kodzie.
 - Import i start nigdy nie odtwarzają starych wydarzeń. Nowe operacje kalendarza dopiero po potwierdzeniu odpowiedniego zapisu na Dysku. Zmiany powiązanych wydarzeń weryfikują pochodzenie. Kalendarz nie jest transakcyjny z Dyskiem; w razie błędu sprawdź oba przed ponowieniem. 
 - Testy `node test-core.cjs` i `node test-calendar.cjs` (symulowane API) PASS. Właściciel potwierdził działanie po skonfigurowaniu API, uprawnień, odczytu i kontrolowanego testu zapisu. Nie odczytano niezależnie logów produkcyjnych.
 
-## Trwałe połączenie — przygotowywana wersja v2 (gałąź `trwale-polaczenie`)
-Aktualny frontend produkcyjny pozostaje niezależny i działa bez nowego backendu. Zobacz `BACKEND.md`. Na gałęzi roboczej skonfigurowano adres działającej usługi. Przed publikacją wymagane są testy OAuth i osobna zgoda właściciela. Nie wykonuj ponownego importu.
+## Trwałe połączenie — zmiana parowania w przygotowaniu do przeglądu
+Aktualny frontend v2 korzysta z istniejącego backendu Cloud Run i zachowuje lokalną kopię, kolejkę Drive i Calendar oraz backup JSON. Właściciel zgłosił, że na Macu ekran wpisania kodu kończył się dwukrotnie błędem `Invalid or expired pairing`. W przygotowanej zmianie konfiguracja ma jeden prywatny kod, jeden przycisk „Połącz z Google” i automatyczne dokończenie na tym samym kluczu urządzenia po zgodzie Google. Kod z callbacku pozostaje jedynie w zwiniętym bloku zgodności dla starych, już otwartych wersji aplikacji.
+
+Nowa ścieżka używa podpisanego `POST /pair/status` z losowym nonce. Backend sprawdza istniejący stan, powiązanie z kluczem publicznym, ważność próby oraz zweryfikowany email i `sub` uzyskane przez OAuth. Rejestracja urządzenia i zapis grantu są atomowe. Lokalny test UI Chromium przeszedł dla ścieżki sukcesu, urządzenia nieparowanego, odmowy dla obcego urządzenia, wygaśnięcia i wznowienia po przerwaniu. Nie wykonano testu OAuth na żywo ani fizycznego testu Safari/PWA. Zobacz wdrożeniową kolejność i granice weryfikacji w `BACKEND.md`.
