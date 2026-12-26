@@ -1,6 +1,7 @@
 import http from 'node:http';
 import {randomBytes,createHash,createCipheriv,createDecipheriv,createPublicKey,verify,timingSafeEqual} from 'node:crypto';
 import {Firestore} from '@google-cloud/firestore';
+import {finalizeOrReadPairingReceipt} from './pairing-core.mjs';
 const {GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,OWNER_EMAIL,PAIRING_CODE,ENCRYPTION_KEY,BASE_URL}=process.env;
 const origin='https://svvveri.github.io', app=origin+'/rozliczenia/';
 const scopes=['openid','email','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/calendar.calendarlist.readonly','https://www.googleapis.com/auth/calendar.events.owned','https://www.googleapis.com/auth/calendar.events.readonly'];
@@ -59,7 +60,7 @@ async function pairStart(req,body,raw){
 }
 async function pairStatus(req,body,raw){
   const ref=pairRef(body.state),id=String(req.headers['x-device']||'');
-  return db.runTransaction(async tx=>{
+  const result=await db.runTransaction(async tx=>{
     const snap=await tx.get(ref),d=snap.data();
     if(!d||d.id!==id)fail(403,'Invalid or expired pairing');
     if(d.expires<Date.now())fail(410,'Pairing expired. Start again with the setup code.');
@@ -80,14 +81,10 @@ async function pairStatus(req,body,raw){
       tx.delete(ref);
       return {status:'failed',reason:d.failure||'oauth_unavailable'};
     }
-    if(d.phase!=='complete')fail(403,'Invalid or expired pairing');
-    const previous=await tx.get(owner),next=unseal(d.grant);
-    if(previous.exists&&unseal(previous.data().grant).sub!==next.sub)fail(403,'Different Google identity');
-    tx.set(owner,{grant:d.grant});
-    tx.set(devRef(d.id),{jwk:d.jwk,nonces:[],revoked:false,pairedAt:now});
-    tx.delete(ref);
-    return {status:'paired'};
+    return finalizeOrReadPairingReceipt(tx,{pairRef:ref,ownerRef:owner,deviceRef:devRef(id),id,state:body.state,d,now,statusNonces:nonces,hash,deviceId,unseal,fail});
   });
+  if(result.status==='paired')access=null;
+  return {status:result.status};
 }
 async function oauthCallback(u,res){
   const state=u.searchParams.get('state'),ref=pairRef(state);

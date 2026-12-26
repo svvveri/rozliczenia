@@ -23,7 +23,7 @@ async function runScenario(mode) {
   const port = server.address().port;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox'] });
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  let paired = false, started = false, starts = 0, checks = 0, apiBeforePair = 0, deviceAtStart, stateAtStart;
+  let paired = false, starts = 0, checks = 0, apiBeforePair = 0, deviceAtStart, stateAtStart, priorNonce, finalizeCount = 0;
   const requests = [];
   const page = await context.newPage();
   const json = (route, options = {}) => route.fulfill({ ...options, headers: { 'Access-Control-Allow-Origin': `http://127.0.0.1:${port}`, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Device,X-Time,X-Nonce,X-Signature', ...options.headers } });
@@ -31,19 +31,24 @@ async function runScenario(mode) {
     const request = route.request(), url = new URL(request.url()), body = request.postDataJSON?.() || {};
     if (request.method() === 'OPTIONS') return json(route, { status: 204 });
     if (url.pathname === '/pair/start') {
-      starts++; started = true; deviceAtStart = request.headers()['x-device']; stateAtStart = body.state;
-      const state = 'A'.repeat(43); stateAtStart = state;
+      starts++; deviceAtStart = request.headers()['x-device']; stateAtStart = body.state;
+      const state = starts.toString(36).toUpperCase() + 'A'.repeat(42); stateAtStart = state;
       return json(route, { json: { state, url: 'https://accounts.google.com/o/oauth2/v2/auth?state=' + state } });
     }
     if (url.pathname === '/pair/status') {
       checks++;
       assert.equal(body.state, stateAtStart, 'status check must use the saved attempt');
       assert.equal(request.headers()['x-device'], deviceAtStart, 'same signed device must resume pairing');
+      assert.notEqual(request.headers()['x-nonce'], priorNonce, 'each retry must use a fresh nonce');
+      priorNonce = request.headers()['x-nonce'];
       if (mode === 'foreign') return json(route, { status: 403, json: { error: 'Invalid or expired pairing' } });
       if (mode === 'expired') return json(route, { status: 410, json: { error: 'Pairing expired. Start again with the setup code.' } });
       if (mode === 'resume' && checks === 1) return json(route, { json: { status: 'pending' } });
+      if (mode === 'restart' && starts === 1) return json(route, { json: { status: 'pending' } });
       if (checks === 1 && mode === 'success') return json(route, { json: { status: 'pending' } });
-      paired = true; return json(route, { json: { status: 'paired' } });
+      if (!paired) { paired = true; finalizeCount++; }
+      if (mode === 'lostResponse' && checks === 1) return route.abort('connectionreset');
+      return json(route, { json: { status: 'paired' } });
     }
     if (url.pathname === '/api') {
       requests.push(body.url);
@@ -74,7 +79,16 @@ async function runScenario(mode) {
     await page.reload();
     await page.getByText(/Wróć z Google do Rozliczeń/).waitFor();
   }
-  if (mode === 'foreign') {
+  if (mode === 'restart') {
+    await page.getByRole('button', { name: /Zgubiło się okno Google/ }).click();
+    await page.getByLabel('Prywatny kod konfiguracji').waitFor();
+    await page.getByLabel('Prywatny kod konfiguracji').fill('private-configuration-code-long-enough');
+    await page.getByRole('button', { name: 'Połącz z Google' }).click();
+    await page.getByText(/Wybierz konto właściciela/).waitFor();
+    await page.getByText(/Dysk Google · zapis potwierdzony/).waitFor({ timeout: 15000 });
+    assert.equal(starts, 2, 'the user can start a replacement attempt before expiry');
+    assert.equal(finalizeCount, 1);
+  } else if (mode === 'foreign') {
     await page.getByText(/Nie można potwierdzić urządzenia/).waitFor();
     assert.equal(paired, false);
   } else if (mode === 'expired') {
@@ -86,12 +100,13 @@ async function runScenario(mode) {
     assert.equal(paired, true);
     assert.ok(apiBeforePair >= 1, 'an unpaired device is sent to pairing');
     if (mode === 'resume') assert.ok(checks >= 2, 'the saved pairing resumed after reload');
+    if (mode === 'lostResponse') { assert.ok(checks >= 2, 'a lost response was retried with the same state'); assert.equal(finalizeCount, 1, 'retry must read the receipt without finalizing twice'); }
   }
   await context.close(); await browser.close();
   await new Promise(resolve => server.close(resolve));
 }
 
 (async () => {
-  for (const mode of ['success', 'foreign', 'expired', 'resume']) await runScenario(mode);
-  console.log('PASS pairing UI: happy path, unpaired device, foreign device, expiry, interrupted resume');
+  for (const mode of ['success', 'foreign', 'expired', 'resume', 'lostResponse', 'restart']) await runScenario(mode);
+  console.log('PASS pairing UI: happy path, unpaired device, foreign device, expiry, interrupted resume, lost response retry, early restart');
 })().catch(error => { console.error(error); process.exitCode = 1; });

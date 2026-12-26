@@ -94,8 +94,9 @@
     if(ready)return;ready=true;hide();status();window.dispatchEvent(new Event('rozliczenia-ready'));
     navigator.storage?.persist?.().catch(()=>{});
   }
-  let pairingCheck=false;
+  let pairingCheck=false,pairingGeneration=0;
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function restartPairing(){pairingGeneration++;pairingCheck=false;await S.clearPair();await pairPanel();}
   async function paired(){
     reauth=false;
     if(ready){hide();schedule();return;}
@@ -103,12 +104,14 @@
     catch(e){panel('Urządzenie połączone',err(e)+' Twoje istniejące dane pozostają bez zmian.',[{text:'Ponów odczyt',run:()=>location.reload()}]);}
   }
   async function waitForPairing(card,b){
-    if(pairingCheck)return;pairingCheck=true;b.disabled=true;b.textContent='Sprawdzam połączenie…';
+    if(pairingCheck)return;pairingCheck=true;const generation=++pairingGeneration;b.disabled=true;b.textContent='Sprawdzam połączenie…';
     const message=card.querySelector('p');let attempt=0;
     try{
       for(;;){
+        if(generation!==pairingGeneration)return;
         try{
           const result=await S.pairStatus();
+          if(generation!==pairingGeneration)return;
           if(result.status==='paired'){await paired();return;}
           if(result.status==='cancelled'){
             panel('Google nie wyraził zgody','Połączenie nie zostało zapisane. Wróć i spróbuj ponownie.',[{text:'Spróbuj ponownie',run:pairPanel}]);return;
@@ -120,6 +123,7 @@
           message.textContent='Otwórz Google, wybierz konto właściciela i zaakceptuj uprawnienia. Po powrocie tutaj połączenie dokończy się samo.';
           b.textContent='Czekam na zgodę Google…';
         }catch(e){
+          if(generation!==pairingGeneration)return;
           if(e.status===410){await S.clearPair();panel('Czas minął','To połączenie wygasło. Wpisz kod konfiguracji i rozpocznij ponownie.',[{text:'Rozpocznij ponownie',run:pairPanel}]);return;}
           if(e.status===403||e.status===401){await S.clearPair();panel('Nie można potwierdzić urządzenia',err(e)+' Wpisz kod konfiguracji i rozpocznij ponownie.',[{text:'Spróbuj ponownie',run:pairPanel}]);return;}
           message.textContent='Nie udało się sprawdzić stanu połączenia: '+err(e)+' Spróbuję ponownie bez rozpoczynania nowego parowania.';
@@ -127,11 +131,11 @@
         }
         attempt++;await pause(Math.min(attempt<10?2000:5000,5000));
       }
-    }finally{pairingCheck=false;}
+    }finally{if(generation===pairingGeneration)pairingCheck=false;}
   }
   async function pairPanel(){
     const state=await S.read('pairState');
-    if(state){const card=panel('Dokończ połączenie','Wróć z Google do Rozliczeń na tym samym urządzeniu. Sprawdzę bezpiecznie, czy zgoda została zakończona.');const b=document.createElement('button');b.textContent='Sprawdź połączenie';card.append(b);b.onclick=()=>waitForPairing(card,b);if(ready){const cancel=document.createElement('button');cancel.textContent='Wróć do danych lokalnych';cancel.onclick=hide;card.append(cancel);}waitForPairing(card,b);return;}
+    if(state){const card=panel('Dokończ połączenie','Wróć z Google do Rozliczeń na tym samym urządzeniu. Sprawdzę bezpiecznie, czy zgoda została zakończona.');const b=document.createElement('button');b.textContent='Sprawdź połączenie';card.append(b);b.onclick=()=>waitForPairing(card,b);const restart=document.createElement('button');restart.textContent='Zgubiło się okno Google? Zacznij ponownie';restart.onclick=restartPairing;card.append(restart);if(ready){const cancel=document.createElement('button');cancel.textContent='Wróć do danych lokalnych';cancel.onclick=hide;card.append(cancel);}waitForPairing(card,b);return;}
     const card=panel('Połącz urządzenie','Wpisz prywatny kod konfiguracji. Potem otworzy się Google, gdzie właściciel potwierdzi dostęp. Nie podawaj hasła Google w aplikacji.');
     const input=document.createElement('input');input.type='password';input.placeholder='Prywatny kod konfiguracji';input.autocomplete='off';input.setAttribute('aria-label','Prywatny kod konfiguracji');card.append(input);
     const b=document.createElement('button');b.textContent='Połącz z Google';card.append(b);
@@ -146,6 +150,7 @@
         else location.assign(url);
         const waiting=panel('Połącz z Google','Wybierz konto właściciela i zaakceptuj uprawnienia. Po powrocie do Rozliczeń parowanie dokończy się automatycznie.');
         const check=document.createElement('button');check.textContent='Sprawdź połączenie';check.onclick=()=>waitForPairing(waiting,check);waiting.append(check);
+        const restart=document.createElement('button');restart.textContent='Zgubiło się okno Google? Zacznij ponownie';restart.onclick=restartPairing;waiting.append(restart);
         waitForPairing(waiting,check);
       }catch(e){authTab?.close();b.disabled=false;alert(err(e));}
     };

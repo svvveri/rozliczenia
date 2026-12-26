@@ -52,9 +52,9 @@
     if(r.status<200||r.status>=300){const e=Error('Google API: HTTP '+r.status);e.status=r.status;e.transient=r.status>=500||r.status===429;e.reauth=r.status===401;throw e;}
     return r.status===204?{}:JSON.parse(r.text);
   }
-  async function pairStart(setupCode){const i=await getIdentity();const p=await signed('/pair/start',{jwk:i.jwk,setupCode});await write('pairState',p.state);return p.url;}
-  async function pairStatus(){const state=await read('pairState');if(!state)throw Error('Nie ma oczekującego parowania.');const p=await signed('/pair/status',{state});if(p.status==='paired'||p.status==='failed'||p.status==='cancelled')await write('pairState',null);return p;}
+  async function pairStart(setupCode){const i=await getIdentity();const p=await signed('/pair/start',{jwk:i.jwk,setupCode});await write('pairState',{state:p.state,startedAt:Date.now()});return p.url;}
+  async function pairStatus(){const saved=await read('pairState'),state=typeof saved==='string'?saved:saved?.state;if(!state)throw Error('Nie ma oczekującego parowania.');if(saved?.startedAt&&Date.now()-saved.startedAt>=10*60e3){const latest=await read('pairState'),latestState=typeof latest==='string'?latest:latest?.state;if(latestState===state)await write('pairState',null);const e=Error('Czas parowania minął.');e.status=410;throw e;}const p=await signed('/pair/status',{state});if(p.status==='paired'||p.status==='failed'||p.status==='cancelled'){const latest=await read('pairState'),latestState=typeof latest==='string'?latest:latest?.state;if(latestState===state)await write('pairState',null);}return p;}
   async function clearPair(){await write('pairState',null);}
-  async function pairFinish(code){const state=await read('pairState');if(!state)throw Error('Najpierw rozpocznij parowanie.');await signed('/pair/finish',{state,code:code.trim()});await write('pairState',null);}
+  async function pairFinish(code){const saved=await read('pairState'),state=typeof saved==='string'?saved:saved?.state;if(!state)throw Error('Najpierw rozpocznij parowanie.');await signed('/pair/finish',{state,code:code.trim()});await write('pairState',null);}
   window.RozliczeniaSession={load,save,request,pairStart,pairStatus,clearPair,pairFinish,read,write,getIdentity};
 })();
