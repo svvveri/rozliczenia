@@ -43,6 +43,7 @@ async function runScenario(mode) {
       priorNonce = request.headers()['x-nonce'];
       if (mode === 'foreign') return json(route, { status: 403, json: { error: 'Invalid or expired pairing' } });
       if (mode === 'expired') return json(route, { status: 410, json: { error: 'Pairing expired. Start again with the setup code.' } });
+      if (mode === 'oauthFailure') return json(route, { json: { status: 'failed', reason: 'invalid_client' } });
       if (mode === 'resume' && checks === 1) return json(route, { json: { status: 'pending' } });
       if (mode === 'restart' && starts === 1) return json(route, { json: { status: 'pending' } });
       if (checks === 1 && mode === 'success') return json(route, { json: { status: 'pending' } });
@@ -88,6 +89,9 @@ async function runScenario(mode) {
     await page.getByText(/Dysk Google · zapis potwierdzony/).waitFor({ timeout: 15000 });
     assert.equal(starts, 2, 'the user can start a replacement attempt before expiry');
     assert.equal(finalizeCount, 1);
+  } else if (mode === 'oauthFailure') {
+    await page.getByText(/Google zwrócił kod invalid_client/).waitFor();
+    assert.equal(paired, false);
   } else if (mode === 'foreign') {
     await page.getByText(/Nie można potwierdzić urządzenia/).waitFor();
     assert.equal(paired, false);
@@ -107,6 +111,6 @@ async function runScenario(mode) {
 }
 
 (async () => {
-  for (const mode of ['success', 'foreign', 'expired', 'resume', 'lostResponse', 'restart']) await runScenario(mode);
-  console.log('PASS pairing UI: happy path, unpaired device, foreign device, expiry, interrupted resume, lost response retry, early restart');
+  for (const mode of ['success', 'foreign', 'expired', 'resume', 'lostResponse', 'restart', 'oauthFailure']) await runScenario(mode);
+  console.log('PASS pairing UI: happy path, unpaired device, foreign device, expiry, interrupted resume, lost response retry, early restart, sanitized OAuth diagnostic');
 })().catch(error => { console.error(error); process.exitCode = 1; });

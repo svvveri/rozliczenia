@@ -1,1 +1,1 @@
-{"name":"rozliczenia-backend","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs"},"dependencies":{"@google-cloud/firestore":"^7.11.0"}}
+{"name":"rozliczenia-backend","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test:oauth":"node --test oauth-callback.test.mjs"},"dependencies":{"@google-cloud/firestore":"^7.11.0"}}
