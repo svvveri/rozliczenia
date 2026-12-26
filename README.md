@@ -1,6 +1,6 @@
 # Rozliczenia — niezależna wersja webowa (Google Drive)
 
-**STATUS: istniejący backend i dane pozostają; uproszczone parowanie przygotowane do przeglądu (2026-12-26).** Właściciel zgłosił dwa nieudane parowania na Macu. Zmiana frontendu i backendu nie została wdrożona. Nie wykonano zapisów produkcyjnych.
+**STATUS: aktualny stan wdrożenia i weryfikacji jest w [STATUS.md](STATUS.md).** Uproszczone parowanie zostało opublikowane; rzeczywiste połączenie z Google i odczyt danych wymagają potwierdzenia na urządzeniach. Nie wykonano zapisów danych produkcyjnych.
 
 ## Co się zmienia
 - Jedyny profil to Veri. Dane nie wychodzą do żadnego modelu AI.
@@ -42,7 +42,7 @@ Poniższe kroki są zachowaną historią pierwotnej migracji, nie instrukcją dl
 - Import i start nigdy nie odtwarzają starych wydarzeń. Nowe operacje kalendarza dopiero po potwierdzeniu odpowiedniego zapisu na Dysku. Zmiany powiązanych wydarzeń weryfikują pochodzenie. Kalendarz nie jest transakcyjny z Dyskiem; w razie błędu sprawdź oba przed ponowieniem. 
 - Testy `node test-core.cjs` i `node test-calendar.cjs` (symulowane API) PASS. Właściciel potwierdził działanie po skonfigurowaniu API, uprawnień, odczytu i kontrolowanego testu zapisu. Nie odczytano niezależnie logów produkcyjnych.
 
-## Trwałe połączenie — zmiana parowania w przygotowaniu do przeglądu
-Aktualny frontend v2 korzysta z istniejącego backendu Cloud Run i zachowuje lokalną kopię, kolejkę Drive i Calendar oraz backup JSON. Właściciel zgłosił, że na Macu ekran wpisania kodu kończył się dwukrotnie błędem `Invalid or expired pairing`. W przygotowanej zmianie konfiguracja ma jeden prywatny kod, jeden przycisk „Połącz z Google” i automatyczne dokończenie na tym samym kluczu urządzenia po zgodzie Google. Kod z callbacku pozostaje jedynie w zwiniętym bloku zgodności dla starych, już otwartych wersji aplikacji.
+## Trwałe połączenie — uproszczone parowanie
+Aktualny frontend v2 korzysta z istniejącego backendu Cloud Run i zachowuje lokalną kopię, kolejkę Drive i Calendar oraz backup JSON. Właściciel zgłosił, że na Macu ekran wpisania kodu kończył się dwukrotnie błędem `Invalid or expired pairing`. W nowej wersji konfiguracja ma jeden prywatny kod, jeden przycisk „Połącz z Google” i automatyczne dokończenie na tym samym kluczu urządzenia po zgodzie Google. Kod z callbacku pozostaje jedynie w zwiniętym bloku zgodności dla starych, już otwartych wersji aplikacji.
 
 Nowa ścieżka używa podpisanego `POST /pair/status` z losowym nonce. Backend sprawdza stan, klucz, ważność i OAuth właściciela. Krótki, grant-free receipt pozwala bezpiecznie ponowić status po utracie HTTP odpowiedzi bez ponownego zapisu grantu. Użytkownik może też przerwać oczekiwanie i zacząć ponownie bez czekania na wygaśnięcie. Testy transakcji i UI Chromium sprawdzają te ścieżki z symulowanym API. Nie wykonano testu OAuth na żywo ani fizycznego testu Safari/PWA. Szczegóły w `BACKEND.md`.
